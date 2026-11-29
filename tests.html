@@ -36,7 +36,7 @@ const SURA=["الفاتحة","البقرة","آل عمران","النساء","ا
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
 let texts={},riwaya=LS.get('anisi_riw','haf'),PAGES_QAL=[],MUT={};
 const PAGES_FOR=()=>riwaya=='qal'&&PAGES_QAL.length?PAGES_QAL:PAGES_HAF;
-async function loadExtra(){try{if(!PAGES_QAL.length)PAGES_QAL=await (await fetch('pages_qal.json')).json()}catch(e){}try{if(!MUT[riwaya])MUT[riwaya]=await (await fetch('mut_'+riwaya+'.json')).json()}catch(e){MUT[riwaya]=[]}}
+async function loadExtra(){try{if(!PAGES_QAL.length)PAGES_QAL=await (await fetch('pages_qal.json')).json()}catch(e){}try{if(!MUT[riwaya])MUT[riwaya]=await (await fetch('mutx_'+riwaya+'.json')).json()}catch(e){MUT[riwaya]=[]}}
 const M=document.getElementById('m');
 const strip=s=>s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640\u00A0]/g,'').replace(/[٠-٩0-9]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 const clean=s=>s.replace(/[\u00A0\s]*[٠-٩0-9]+\s*$/,'').trim();

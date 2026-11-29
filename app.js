@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
@@ -727,7 +727,7 @@ const PAGES_FOR = () => tRiw() === 'qal' && PAGES_QAL.length ? PAGES_QAL : PAGES
 async function loadExtra() {
  try { if (!PAGES_QAL.length) PAGES_QAL = await (await fetch('pages_qal.json')).json(); } catch (e) {}
  for (const r of ['qal', 'haf']) {
-  try { if (!MUT[r]) MUT[r] = await (await fetch('mut_' + r + '.json')).json(); } catch (e) { MUT[r] = []; }
+  try { if (!MUT[r]) MUT[r] = await (await fetch('mutx_' + r + '.json')).json(); } catch (e) { MUT[r] = []; }
  }
 }
 
