@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
@@ -792,7 +792,7 @@ function getHizbRangeVerses(h1, h2) {
 function mutEntriesForScope(vs) {
  // Each entry in the data is a group of look-alike passages (a passage = one or more consecutive verses).
  // For every passage that has a verse inside the scope, return it with all the other passages of its group, wherever they are.
- const r = tRiw(), set = new Set(vs.map(v => tKey(...v))), out = [];
+ const r = tRiw(), set = new Set(vs.map(v => tKey(...v))), out = [], seen = new Set();
  const ok = (v) => texts[r][v[0]] && texts[r][v[0]][v[1] - 1];
  for (const e of (MUT[r] || [])) {
   const segs = [e.s, ...e.m].filter(sg => sg.length && sg.every(ok));
@@ -800,6 +800,8 @@ function mutEntriesForScope(vs) {
   for (const seg of segs) {
    if (!seg.some(v => set.has(tKey(...v)))) continue;
    const others = segs.filter(x => x !== seg);
+   const key = seg.map(v => tKey(...v)).join(',') + '>' + others.map(x => x.map(v => tKey(...v)).join(',')).sort().join('|');
+   if (seen.has(key)) continue; seen.add(key);
    out.push({ src: seg[0], srcSeg: seg, others: others.map(x => x[0]), otherSegs: others, group: segs.map(x => x[0]) });
   }
  }
