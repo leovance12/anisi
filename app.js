@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.4';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
@@ -699,22 +699,31 @@ $('h-quick-test').onclick = () => {
  tStart(mixed(vs.length ? vs : [[1, 1]], Math.min(10, Math.max(3, vs.length))), 'اختبار الورد الحالي');
 };
 
-let rdSura = 0;
+let rdSura = 0, rdRiw = 'haf';
+function rdSeg() {
+ const d = document.createElement('div'); d.className = 'seg'; d.style.margin = '6px 0 12px';
+ [['haf', RN.haf], ['qal', RN.qal]].forEach(([r, t]) => {
+  const x = document.createElement('button'); x.textContent = t; x.dataset.r = r; x.classList.toggle('on', r === rdRiw);
+  x.onclick = () => { if (rdRiw === r) return; rdRiw = r; if (rdSura) readerSura(rdSura); else readerList(); scrollTo(0, 0); };
+  d.appendChild(x);
+ });
+ return d;
+}
 function readerList() {
  rdSura = 0; const b = $('rd-body');
- b.innerHTML = '<h1>المصحف الشريف</h1><div class="sub">' + (RN[$('riwaya').value] || '') + '</div>';
- if (!READY) { b.innerHTML += '<div class="card sub">جارٍ التحميل…</div>'; return; }
+ b.innerHTML = '<h1>المصحف الشريف</h1>'; b.appendChild(rdSeg());
+ if (!READY) { const w = document.createElement('div'); w.className = 'card sub'; w.textContent = 'جارٍ التحميل…'; b.appendChild(w); return; }
  NAMES.forEach((n, i) => {
   const r = document.createElement('button'); r.className = 'row';
-  r.innerHTML = '<span class="ic" style="font-size:15px;font-weight:700">' + (i + 1) + '</span><span><b>سورة ' + n + '</b><span class="s">' + texts[$('riwaya').value][i + 1].length + ' آية</span></span><span class="ch">‹</span>';
+  r.innerHTML = '<span class="ic" style="font-size:15px;font-weight:700">' + (i + 1) + '</span><span><b>سورة ' + n + '</b><span class="s">' + texts[rdRiw][i + 1].length + ' آية</span></span><span class="ch">‹</span>';
   r.onclick = () => { readerSura(i + 1); $('rd-back').textContent = '› فهرس السور'; };
   b.appendChild(r);
  });
 }
 function readerSura(s) {
  rdSura = s; const b = $('rd-body');
- b.innerHTML = '<h1>سورة ' + NAMES[s - 1] + '</h1><div class="sub">' + (RN[$('riwaya').value] || '') + '</div>';
- texts[$('riwaya').value][s].forEach((t, idx) => {
+ b.innerHTML = '<h1>سورة ' + NAMES[s - 1] + '</h1>'; b.appendChild(rdSeg());
+ texts[rdRiw][s].forEach((t, idx) => {
   const c = document.createElement('div'); c.className = 'vc';
   const n = document.createElement('span'); n.className = 'vn'; n.textContent = idx + 1;
   c.appendChild(n); c.appendChild(document.createTextNode(t));
@@ -722,7 +731,7 @@ function readerSura(s) {
  });
  scrollTo(0, 0);
 }
-$('l-mus').onclick = () => { readerList(); show('read'); $('rd-back').textContent = '› المكتبة'; };
+$('l-mus').onclick = () => { rdRiw = $('riwaya').value === 'qal' ? 'qal' : 'haf'; readerList(); show('read'); $('rd-back').textContent = '› المكتبة'; };
 $('rd-back').onclick = () => { if (rdSura) { readerList(); $('rd-back').textContent = '› المكتبة'; scrollTo(0, 0); } else show('lib'); };
 
 // ===== Tests & Enhanced Mutashabihat (Surah / Juz / Hizb / Hizb Range vs Rest of Quran) =====
