@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.4';
+const APP_VERSION = '1.4.5';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
@@ -638,7 +638,6 @@ function streak() {
 }
 function renderWeek() {
  const days = new Set(ls('anisi_sessions', []).map(x => x.d));
- const arDays = ['أح', 'إث', 'ثل', 'أر', 'خم', 'جم', 'سب'];
  const box = $('h-week'); if (!box) return;
  box.innerHTML = '';
  let doneCount = 0;
@@ -649,7 +648,7 @@ function renderWeek() {
   if (isDone) doneCount++;
   const el = document.createElement('div');
   el.className = 'wday' + (isDone ? ' done' : '') + (ds === todayStr ? ' today' : '');
-  el.innerHTML = `<i>${isDone ? '✓' : ''}</i><span>${arDays[d.getDay()]}</span>`;
+  el.innerHTML = `<i>${isDone ? '✓' : ''}</i><span>يوم<b>${7 - k}</b></span>`;
   box.appendChild(el);
  }
  if ($('h-week-lbl')) $('h-week-lbl').textContent = doneCount + ' من 7 أيام';
@@ -720,15 +719,32 @@ function readerList() {
   b.appendChild(r);
  });
 }
+const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const VNUM_TAIL = /[\s\u00a0]*[\u0660-\u0669]+\s*$/;
+function bannerSvg(side) {
+ // original ornament: eight-point khatam star between two lines, mirrored for the other side
+ return '<svg class="sb-o" viewBox="0 0 64 40" aria-hidden="true"><path class="sb-l" d="M2 20h18M44 20h18"/><path class="sb-s" d="M32 4l4.6 6.4 7.8-1.2-1.2 7.8L49.6 22l-6.4 4.6 1.2 7.8-7.8-1.2L32 40l-4.6-6.4-7.8 1.2 1.2-7.8L14.4 22l6.4-4.6-1.2-7.8 7.8 1.2z" transform="translate(0 -2) scale(1 .95) translate(0 1)"/><circle class="sb-d" cx="32" cy="20" r="3.2"/></svg>';
+}
 function readerSura(s) {
  rdSura = s; const b = $('rd-body');
- b.innerHTML = '<h1>سورة ' + NAMES[s - 1] + '</h1>'; b.appendChild(rdSeg());
- texts[rdRiw][s].forEach((t, idx) => {
-  const c = document.createElement('div'); c.className = 'vc';
-  const n = document.createElement('span'); n.className = 'vn'; n.textContent = idx + 1;
-  c.appendChild(n); c.appendChild(document.createTextNode(t));
-  b.appendChild(c);
+ b.innerHTML = ''; const bk = document.createElement('div');
+ const arr = texts[rdRiw][s];
+ const ban = document.createElement('div'); ban.className = 'sbanner';
+ ban.innerHTML = bannerSvg() + '<span class="sb-t">سورة ' + NAMES[s - 1] + '</span>' + bannerSvg();
+ b.appendChild(ban); b.appendChild(rdSeg());
+ const pg = document.createElement('div'); pg.className = 'mpage';
+ // basmala: Hafs only (exact text of الفاتحة 1:1 from the data). Not shown for التوبة, nor for الفاتحة (verse 1 in Hafs). Qalun: omitted until a verified Qalun-orthography source exists
+ if (rdRiw === 'haf' && s !== 9 && s !== 1) {
+  const bs = document.createElement('div'); bs.className = 'mbism';
+  bs.textContent = texts.haf[1][0].replace(VNUM_TAIL, ''); pg.appendChild(bs);
+ }
+ const p = document.createElement('p'); p.className = 'mtext';
+ arr.forEach((t, idx) => {
+  p.appendChild(document.createTextNode(t.replace(VNUM_TAIL, '') + ' '));
+  const m = document.createElement('span'); m.className = 'vm'; m.dataset.n = idx + 1;
+  m.textContent = AR_DIG(idx + 1); p.appendChild(m); p.appendChild(document.createTextNode(' '));
  });
+ pg.appendChild(p); b.appendChild(pg);
  scrollTo(0, 0);
 }
 $('l-mus').onclick = () => { rdRiw = $('riwaya').value === 'qal' ? 'qal' : 'haf'; readerList(); show('read'); $('rd-back').textContent = '› المكتبة'; };
