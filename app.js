@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
@@ -68,6 +68,11 @@ function applyTheme(dark) {
 function applyFsize(px) {
  document.documentElement.style.setProperty('--ayah-size', px + 'px');
  if ($('fsize-val')) $('fsize-val').textContent = px;
+}
+function fsPreview() {
+ const el = $('fs-prev'); if (!el) return;
+ const t = texts[$('riwaya').value] && texts[$('riwaya').value][1] && texts[$('riwaya').value][1][0];
+ el.textContent = t ? t.replace(/[\s\u00a0]*[\u0660-\u0669]+\s*$/, '') : '';
 }
 const initDark = ls('anisi_dark', false);
 $('s-dark').checked = initDark;
@@ -174,6 +179,7 @@ async function loadTexts() {
  for (const r of ['qal', 'haf']) texts[r] = await (await fetch({ qal: '5-qal.json', haf: '6-haf.json' }[r])).json();
  try { SC = await (await fetch('scopes_qal.json')).json(); } catch (e) { SC = null; }
  await loadExtra();
+ fsPreview();
 }
 
 async function init() {
@@ -421,7 +427,7 @@ $('reset').onclick = load;
 $('skip').onclick = () => { if (cursor < W.length) { state[cursor] = 'mark'; cursor++; render(); } };
 $('scope').onchange = () => { fillUnits(); resetRange(); load(); };
 $('unit').onchange = load;
-$('riwaya').onchange = () => { if ($('riwaya').value !== 'qal') $('scope').value = 'custom'; fillUnits(); resetRange(); load(); };
+$('riwaya').onchange = () => { fsPreview(); if ($('riwaya').value !== 'qal') $('scope').value = 'custom'; fillUnits(); resetRange(); load(); };
 $('sura').onchange = () => { resetRange(); load(); };
 ['from', 'to'].forEach(id => $(id).onchange = () => { clampRange(); load(); });
 
@@ -565,7 +571,7 @@ function segSync() {
  document.querySelectorAll('#s-riw button').forEach(b => b.classList.toggle('on', b.dataset.r === $('riwaya').value));
  document.querySelectorAll('#picker .opt').forEach(b => b.classList.toggle('on', b.dataset.r === $('riwaya').value));
 }
-function setRiwaya(r) { $('riwaya').value = r; setls('anisi_riw', r); segSync(); if (READY) { fillUnits(); restoreLastSafe(); if (curView === 'tests') tHome(); } }
+function setRiwaya(r) { $('riwaya').value = r; setls('anisi_riw', r); segSync(); fsPreview(); if (READY) { fillUnits(); restoreLastSafe(); if (curView === 'tests') tHome(); } }
 function restoreLastSafe() { if ($('riwaya').value !== 'qal') $('scope').value = 'custom'; fillUnits(); $('sura').value = $('sura').value || 1; resetRange(); load(); }
 document.querySelectorAll('#s-riw button').forEach(b => b.onclick = () => setRiwaya(b.dataset.r));
 document.querySelectorAll('#picker .opt').forEach(b => b.onclick = () => { $('riwaya').value = b.dataset.r; segSync(); });
