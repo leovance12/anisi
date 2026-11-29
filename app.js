@@ -1,8 +1,10 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.5';
+const APP_VERSION = '1.4.6';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
+const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const VNUM_TAIL = /[\s\u00a0]*[\u0660-\u0669]+\s*$/;
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
 let texts = {}, W = [], VS = [], FV = 0, MS = new Set(), cursor = 0, state = [];
@@ -243,30 +245,43 @@ function verseOf(i) { let j = 0; for (let k = 0; k < VS.length; k++) if (VS[k] <
 function cls(i) { return 'w ' + ((state[i] === 'hidden' && !HIDE) ? 'show' : state[i]); }
 function render() {
  const box = $('text');
- if (built === W) {
-  W.forEach((w, i) => { const e = SP[i]; e.className = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : ''); e.textContent = state[i] === 'repeat' ? w.raw + ' ؟' : w.raw; });
-  return;
- }
- parkErr(); built = W; SP = []; box.innerHTML = ''; let card = null;
+ const lastOk = (() => { for (let k = Math.min(cursor, W.length) - 1; k >= 0; k--) { if (state[k] === 'ok') return k; if (state[k] !== 'hidden') break; } return -1; })();
+ const upd = (i) => { const e = SP[i]; e.className = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : '') + (i === lastOk ? ' curw' : ''); e.textContent = state[i] === 'repeat' ? W[i].raw + ' ؟' : W[i].raw; };
+ const cnt = () => { const c = $('r-count'); if (c) c.textContent = '(' + AR_DIG(state.filter(x => x === 'ok').length) + '/' + AR_DIG(W.length) + ')'; };
+ if (built === W) { W.forEach((w, i) => upd(i)); cnt(); return; }
+ parkErr(); built = W; SP = []; box.innerHTML = ''; let pg = null, para = null;
+ const riw = $('riwaya').value;
  W.forEach((w, i) => {
   const vk = VS.indexOf(i);
   if (vk >= 0) {
    const p = VK[vk].split(':');
-   if (vk === 0 || p[1] === '1') { const h = document.createElement('div'); h.className = 'sn'; h.textContent = 'سورة ' + NAMES[+p[0] - 1]; box.appendChild(h); }
-   card = document.createElement('div'); card.className = 'vc';
-   const n = document.createElement('span'); n.className = 'vn'; n.textContent = p[1];
-   card.appendChild(n); box.appendChild(card);
+   if (vk === 0 || p[1] === '1') {
+    const ban = document.createElement('div'); ban.className = 'sbanner';
+    ban.innerHTML = bannerSvg() + '<span class="sb-t">سورة ' + NAMES[+p[0] - 1] + '</span>' + bannerSvg();
+    box.appendChild(ban);
+    pg = document.createElement('div'); pg.className = 'mpage'; box.appendChild(pg);
+    if (riw === 'haf' && p[1] === '1' && +p[0] !== 9 && +p[0] !== 1) {
+     const bs = document.createElement('div'); bs.className = 'mbism'; bs.textContent = texts.haf[1][0].replace(VNUM_TAIL, ''); pg.appendChild(bs);
+    }
+    para = document.createElement('p'); para.className = 'mtext'; pg.appendChild(para);
+   }
   }
   const e = document.createElement('span');
   e.className = cls(i);
   e.textContent = state[i] === 'repeat' ? w.raw + ' ؟' : w.raw;
   e.onclick = () => openVerdict(i);
-  SP.push(e); card.appendChild(e);
+  SP.push(e); para.appendChild(e); para.appendChild(document.createTextNode(' '));
+  // verse medallion after the verse's last word
+  if (i + 1 === W.length || VS.indexOf(i + 1) >= 0) {
+   const vkk = VK[verseOf(i)].split(':');
+   const m = document.createElement('span'); m.className = 'vm'; m.textContent = AR_DIG(vkk[1]); para.appendChild(m); para.appendChild(document.createTextNode(' '));
+  }
  });
+ W.forEach((w, i) => upd(i)); cnt();
 }
 function scrollCur(i) { const e = SP[Math.min(i == null ? cursor : i, SP.length - 1)]; if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 let errHome = null;
-function parkErr() { const b = $('errbar'); if (!errHome) errHome = { p: b.parentNode, n: b.nextSibling }; if (b.parentNode !== errHome.p) errHome.p.insertBefore(b, errHome.n); }
+function parkErr() { const b = $('errbar'); if (!errHome) errHome = { p: b.parentNode, n: b.nextSibling };  }
 // The message sits right under the verse where the reciter failed, and that exact word is revealed and outlined in place.
 function showErr(p) {
  errW = p; const b = $('errbar'); parkErr();
@@ -275,7 +290,7 @@ function showErr(p) {
  $('err-t').textContent = 'كلمة «' + W[p].raw + '» تحتاج مراجعة. أعد الآية.';
  b.style.display = 'flex';
  const sp = SP[p];
- if (sp) { sp.classList.add('errfocus'); if (sp.parentNode && sp.parentNode.after) sp.parentNode.after(b); }
+ if (sp) { sp.classList.add('errfocus'); }
 }
 function resetVerse(v) { const f = VS[v], t = VS[v + 1] ?? W.length; for (let k = f; k < t; k++) state[k] = 'hidden'; return f; }
 
@@ -424,6 +439,11 @@ function resample(x, from) {
 
 $('start').onclick = () => { if (!listening) startMic(); else stopMic(); };
 $('reset').onclick = load;
+$('r-eye').onclick = () => { HIDE = !HIDE; setls('anisi_hide', HIDE); $('s-hide').checked = HIDE; $('r-eye').classList.toggle('off', !HIDE); $('r-eye').setAttribute('aria-pressed', String(!HIDE)); built = -1; render(); $('r-eye').classList.toggle('off', !HIDE); $('r-eye').setAttribute('aria-pressed', String(!HIDE)); };
+$('r-gear').onclick = () => { $('rmenu').classList.toggle('on'); };
+$('r-menu-set').onclick = () => { $('rmenu').classList.remove('on'); show('set'); };
+$('r-menu-range').onclick = () => { $('rmenu').classList.remove('on'); $('r-change').click(); };
+$('skip').addEventListener('click', () => $('rmenu').classList.remove('on'));
 $('skip').onclick = () => { if (cursor < W.length) { state[cursor] = 'mark'; cursor++; render(); } };
 $('scope').onchange = () => { fillUnits(); resetRange(); load(); };
 $('unit').onchange = load;
@@ -719,8 +739,6 @@ function readerList() {
   b.appendChild(r);
  });
 }
-const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-const VNUM_TAIL = /[\s\u00a0]*[\u0660-\u0669]+\s*$/;
 function bannerSvg(side) {
  // original ornament: eight-point khatam star between two lines, mirrored for the other side
  return '<svg class="sb-o" viewBox="0 0 64 40" aria-hidden="true"><path class="sb-l" d="M2 20h18M44 20h18"/><path class="sb-s" d="M32 4l4.6 6.4 7.8-1.2-1.2 7.8L49.6 22l-6.4 4.6 1.2 7.8-7.8-1.2L32 40l-4.6-6.4-7.8 1.2 1.2-7.8L14.4 22l6.4-4.6-1.2-7.8 7.8 1.2z" transform="translate(0 -2) scale(1 .95) translate(0 1)"/><circle class="sb-d" cx="32" cy="20" r="3.2"/></svg>';

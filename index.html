@@ -229,6 +229,34 @@ h2{font-size:18px;margin:22px 2px 10px;font-weight:700}
  border:1px solid var(--border);background:var(--gl);color:var(--g);
  border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;
 }
+
+/* recitation page: bar + page */
+#text .mpage{margin:6px 0 10px}
+#r-change{white-space:nowrap;flex:none}
+.w{margin:0;padding:0 .08em;border-radius:8px;cursor:pointer}
+.w.hidden{background:transparent;color:transparent;border-bottom:2px dotted var(--mut);border-radius:2px;opacity:.75}
+.w.ok{color:var(--ink);border-bottom:3px solid #3E9B63;padding-bottom:1px}
+.w.show{color:inherit}
+.w.curw{background:var(--goldl);color:var(--gold-ink);box-shadow:0 0 0 2px var(--gold) inset;padding:0 .3em;border-radius:12px}
+.micwrap{padding:8px 0 6px;text-align:initial}
+.rbar{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:8px 10px;box-shadow:0 6px 22px rgba(0,0,0,.14)}
+#start{width:56px;height:56px;flex:none;margin:0;box-shadow:0 0 0 5px rgba(15,90,70,.16);position:relative}
+#start svg{width:28px;height:28px}
+#start .sq{display:none;width:18px;height:18px;border-radius:5px;background:#fff}
+#start.rec svg{display:none}#start.rec .sq{display:block}
+#start.rec{background:#D23B3B;box-shadow:0 0 0 6px rgba(210,59,59,.18)}
+.rbar .st{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.5}
+.rbar .st u{width:9px;height:9px;border-radius:50%;background:var(--mut);opacity:.5;flex:none}
+.live .rbar .st u{background:#D23B3B;opacity:1}
+#status{color:var(--ink);font-size:13.5px;min-height:0;margin:0;padding:0}
+.rbar .st small{font-weight:500;color:var(--mut);font-size:13px}
+.rbar .ib{width:38px;height:38px;border:0;background:transparent;border-radius:12px;display:grid;place-items:center;color:var(--ink);flex:none;cursor:pointer;padding:0}
+.rbar .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rbar .ib .sl{display:none}.rbar .ib.off .sl{display:inline}
+.rmenu{display:none;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:16px;margin:0 0 8px;box-shadow:0 6px 22px rgba(0,0,0,.14);overflow:hidden}
+.rmenu.on{display:flex}
+.rmenu button{border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--ink);padding:13px 16px;text-align:right;font-size:15px;font-weight:600;cursor:pointer}
+.rmenu button:last-child{border-bottom:0}
 .modal{
  display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;
  align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);
@@ -429,19 +457,19 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
   <button class="chip" id="r-change">تغيير النطاق</button>
  </div>
  <div id="text"></div>
- <div id="errbar"><b id="err-t"></b><button id="err-b">أعد الآية</button></div>
- <div class="micwrap" id="micwrap">
-  <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <button id="start" disabled aria-label="ابدأ التسميع">
-   <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-  </button>
-  <div id="status">جارٍ تحميل النموذج…</div>
- </div>
- <div class="mini">
-  <button id="reset">إعادة من البداية</button>
-  <button id="skip">تخطَّ كلمة</button>
- </div>
  <div class="note"><b>نسخة تجريبية.</b> التصحيح بالحروف فقط: لا يتحقق من الحركات ولا المدود ولا الفرق بين قالون وحفص. الصوت يبقى في هاتفك ولا يُحفظ. «راجع هذه الكلمة» تنبيه للمراجعة وليس حكماً بالخطأ.</div>
+ <div class="micwrap" id="micwrap">
+  <div id="errbar"><b id="err-t"></b><button id="err-b">أعد الآية</button></div>
+  <div class="rmenu" id="rmenu"><button id="r-menu-range">تغيير النطاق</button><button id="skip">تخطَّ كلمة</button><button id="r-menu-set">إعدادات التسميع</button></div>
+  <div class="rbar">
+   <button id="start" disabled aria-label="ابدأ التسميع"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><i class="sq"></i></button>
+   <div class="st"><u></u><span id="status">جارٍ تحميل النموذج…</span><small id="r-count"></small></div>
+   <button class="ib" id="reset" aria-label="إعادة من البداية"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>
+   <button class="ib" id="r-eye" aria-label="إظهار أو إخفاء النص" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg></button>
+   <button class="ib" id="r-gear" aria-label="خيارات التسميع"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18" r="1.6"/></svg></button>
+  </div>
+ </div>
+
 </section>
 
 <!-- 3. الاختبارات والمتشابهات -->
@@ -506,10 +534,8 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
   </label>
   <button class="btn pale" id="vib-test" style="font-size:15px;margin:10px 0">جرّب الاهتزاز</button>
   <div class="small" id="vib-msg"></div>
-  <label class="f">مستوى التصحيح</label>
-  <div class="lvl">
-   <label class="lv on"><input type="radio" name="lvl" checked><span class="rd"></span><span><b>الحفظ</b><div class="small">يعلّم الكلمات المنسية أو الخاطئة فقط، بحسب الحروف المنطوقة.</div></span></label>
-  </div>
+  <label class="f">طريقة التصحيح</label>
+  <div class="small" style="margin:2px 0 12px;line-height:1.8">يعلّم الكلمات المنسية أو الخاطئة فقط، بحسب الحروف المنطوقة.</div>
   <label class="sw">
    <span><b>تذكير بالكلمة عند التوقف</b><div class="small">إذا توقفت عن القراءة نحو أربع ثوانٍ تظهر الكلمة التالية باهتة. لا تُحتسب عليك تلميحاً.</div></span>
    <input type="checkbox" id="s-remind" checked>
