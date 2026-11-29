@@ -94,4 +94,7 @@ export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.
   const inSpan=!noise&&bi>=wstart[k]+Math.max(1,len[k]-1)&&cnt[k]>0;const s=inSpan?cnt[k]/len[k]:0;
   const need=len[k]>=longLen?hiLong:hi;
   return {score:s,covered:inSpan,state:!inSpan?'pending':(s>=need?'ok':(s>=lo?'repeat':'mark'))};});
+ // the last word of a chunk sits next to a pause and its FINAL letter is the one the model most often hears wrong (e.g. ريب heard as ريد): accept exactly that one error, for words of 3+ letters
+ const edge=opt.edge??false;let lastK=-1;out.forEach((o,k)=>{if(o.covered)lastK=k;});
+ if(edge&&lastK>=0&&out[lastK].state==='repeat'&&len[lastK]>=3&&cnt[lastK]===len[lastK]-1&&!match[wstart[lastK]+len[lastK]-1])out[lastK].state='ok';
  out.noise=noise;out.matched=matched;return out;}

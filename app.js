@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.7';
+const APP_VERSION = '1.4.8';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -314,7 +314,7 @@ async function handle(wave) {
  const base = cursor;
  const span = W.slice(base, base + WINDOW);
  if (!span.length) return;
- const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP });
+ const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: true });
  if (res.noise) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
  let firstRepeat = -1, lastCovered = -1, prob = -1;
  res.forEach((r, k) => {
