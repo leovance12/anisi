@@ -1,172 +1,541 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f5a46"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="3-favicon-48.png"><link rel="apple-touch-icon" href="2-icon-192.png">
-<title>أنيسي</title>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F5A46">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="3-favicon-48.png">
+<link rel="apple-touch-icon" href="2-icon-192.png">
+<title>أنيسي — لحفظ القرآن الكريم وتسميعه</title>
 <style>
-:root{--g:#0f5a46;--gd:#093428;--gl:#e3eee9;--gold:#b8923a;--goldl:#f1e4c3;--bg:#f7f4ec;--card:#fffdf8;--ink:#1c2b26;--mut:#6b7a74;--red:#b3261e;--redl:#fbe3e0}
+:root{
+ --g:#0F5A46;
+ --gd:#093428;
+ --gl:#E3EEE9;
+ --gold:#B8923A;
+ --goldl:#F4E8C9;
+ --gold-ink:#5D4408;
+ --bg:#F6F4EC;
+ --card:#FFFDF8;
+ --border:#ECE5D3;
+ --ink:#172621;
+ --mut:#5F7069;
+ --red:#B3261E;
+ --redl:#FBE3E0;
+ --red-ink:#8C1D18;
+ --nav-bg:#FFFDF8;
+ --input-bg:#FFFFFF;
+ --hidden-bg:#E1E7E3;
+ --ayah-size:28px;
+}
+[data-theme="dark"]{
+ --g:#2BA37E;
+ --gd:#06231B;
+ --gl:#163028;
+ --gold:#D4AE57;
+ --goldl:#2E2614;
+ --gold-ink:#F2D794;
+ --bg:#0C1411;
+ --card:#131E1A;
+ --border:#22332D;
+ --ink:#EBF2EE;
+ --mut:#94A8A0;
+ --red:#E05249;
+ --redl:#361816;
+ --red-ink:#F7B4AF;
+ --nav-bg:#101916;
+ --input-bg:#1A2823;
+ --hidden-bg:#21312B;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
-body{background:var(--bg);font-family:'Noto Naskh Arabic','Amiri',system-ui,sans-serif;color:var(--ink);font-size:16px}
+body{
+ background:var(--bg);
+ font-family:'Noto Naskh Arabic','Amiri',system-ui,-apple-system,sans-serif;
+ color:var(--ink);
+ font-size:16px;
+ transition:background .2s ease,color .2s ease;
+}
 button,select,input{font:inherit;color:inherit}
-#app{max-width:520px;margin:0 auto;min-height:100%;padding-bottom:84px;position:relative}
-.view{display:none;padding:18px 16px}.view.on{display:block}
-h1{font-size:26px;margin:2px 0 4px}h2{font-size:19px;margin:20px 2px 10px}
-.sub{color:var(--mut);font-size:14px}
-.card{background:var(--card);border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 1px 8px #0000000d;border:1px solid #efe9da}
-.hero{background:linear-gradient(160deg,#146a54,#093428);color:#fff;border:0}
-.hero .sub{color:#cfe3da}
-.btn{display:block;width:100%;border:0;border-radius:16px;padding:14px;font-size:18px;font-weight:bold;cursor:pointer;text-align:center}
-.gold{background:#e9d3a0;color:#3a2c08}.green{background:var(--g);color:#fff}.pale{background:var(--gl);color:var(--g)}
-.bar{height:8px;border-radius:6px;background:#ffffff30;margin:12px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:#e9d3a0;width:0}
-.stats{display:flex;gap:12px}.stat{flex:1;text-align:center;margin:0}.stat b{display:block;font-size:30px}.stat span{color:var(--mut);font-size:13px}
-.row{display:flex;align-items:center;gap:12px;cursor:pointer;border:0;width:100%;text-align:right;background:var(--card);border-radius:18px;padding:14px;margin:9px 0;border:1px solid #efe9da}
-.row .ic{width:46px;height:46px;border-radius:14px;background:var(--gl);color:var(--g);display:grid;place-items:center;font-size:22px;flex:none}
-.row b{display:block;font-size:17px}.row .s{color:var(--mut);font-size:13px}.row .ch{margin-right:auto;color:var(--mut);font-size:22px}
-.tag{font-size:12px;background:var(--goldl);color:#7a5b00;border-radius:8px;padding:2px 8px;margin-right:6px}
-#nav{position:fixed;bottom:0;left:0;right:0;background:#fffdf8;border-top:1px solid #e6dfcc;display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
-#nav .in{display:flex;width:100%;max-width:520px}
-#nav button{flex:1;border:0;background:none;padding:9px 0 8px;color:var(--mut);font-size:12px;cursor:pointer}
-#nav button svg{display:block;margin:0 auto 3px;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#nav button.on{color:var(--g);font-weight:bold}
+#app{max-width:540px;margin:0 auto;min-height:100%;padding-bottom:calc(var(--navh,86px) + 24px);position:relative}
+.view{display:none;padding:18px 16px;animation:fadeIn .18s ease}
+.view.on{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h1{font-size:25px;margin:2px 0 4px;font-weight:700}
+h2{font-size:18px;margin:22px 2px 10px;font-weight:700}
+.sub{color:var(--mut);font-size:14px;line-height:1.5}
+.card{
+ background:var(--card);
+ border-radius:20px;
+ padding:16px;
+ margin:12px 0;
+ box-shadow:0 2px 10px rgba(0,0,0,.04);
+ border:1px solid var(--border);
+}
+.hero{
+ background:linear-gradient(155deg,#156D56,#083024);
+ color:#fff;
+ border:0;
+ box-shadow:0 10px 24px rgba(15,90,70,.22);
+}
+.hero .sub{color:#CFE4DC}
+.hero-acts{display:flex;gap:10px;margin-top:14px}
+.hero-acts .btn{flex:1;padding:13px 10px;font-size:16px}
+.btn-glass{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.28)}
+.btn{
+ display:block;width:100%;border:0;border-radius:16px;padding:14px;
+ font-size:17px;font-weight:700;cursor:pointer;text-align:center;
+ transition:transform .12s ease,opacity .15s ease;
+}
+.btn:active{transform:scale(.98)}
+.gold{background:#EAD49F;color:#352706}
+.green{background:#0F5A46;color:#fff}
+[data-theme="dark"] .green{background:#238D6C}
+.pale{background:var(--gl);color:var(--g)}
+.bad{background:var(--redl);color:var(--red-ink)}
+.bar{height:8px;border-radius:6px;background:rgba(255,255,255,.22);margin:12px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#EAD49F;width:0;transition:width .35s ease}
+.bar.light{background:var(--border)}
+.bar.light i{background:var(--gold)}
+.stats{display:flex;gap:10px}
+.stat{flex:1;text-align:center;margin:0;padding:13px 8px}
+.stat b{display:block;font-size:26px;color:var(--g)}
+.stat span{color:var(--mut);font-size:12.5px}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.qtile{
+ background:var(--card);border:1px solid var(--border);border-radius:18px;
+ padding:14px;text-align:right;cursor:pointer;display:flex;align-items:center;gap:11px;
+ transition:transform .12s ease;
+}
+.qtile:active{transform:scale(.98)}
+.qtile .ic{
+ width:40px;height:40px;border-radius:12px;background:var(--gl);color:var(--g);
+ display:grid;place-items:center;flex:none;
+}
+.qtile .ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.qtile .ic.c-gold{background:linear-gradient(145deg,#D9B860,#A87D20);color:#fff}
+.qtile b{display:block;font-size:15px}
+.qtile span{display:block;font-size:12px;color:var(--mut)}
+.week{display:flex;justify-content:space-between;gap:6px;margin-top:10px}
+.wday{flex:1;text-align:center;font-size:11.5px;color:var(--mut)}
+.wday i{
+ display:grid;place-items:center;width:30px;height:30px;margin:0 auto 4px;
+ border-radius:50%;background:var(--hidden-bg);font-style:normal;font-size:13px;color:transparent;
+}
+.wday.done i{background:var(--g);color:#fff}
+.wday.today i{border:2px solid var(--gold)}
+.row{
+ display:flex;align-items:center;gap:12px;cursor:pointer;border:1px solid var(--border);
+ width:100%;text-align:right;background:var(--card);border-radius:18px;
+ padding:14px;margin:9px 0;transition:transform .12s ease;
+}
+.row:active{transform:scale(.99)}
+.row .ic{
+ width:46px;height:46px;border-radius:14px;background:var(--gl);color:var(--g);
+ display:grid;place-items:center;flex:none;
+}
+.row .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.row .ic.c-gold{background:linear-gradient(145deg,#D9B860,#A87D20);color:#fff}
+.row .ic.c-dark{background:linear-gradient(145deg,#156D56,#083024);color:#fff}
+.row .ic.c-teal{background:linear-gradient(145deg,#2C997D,#146A54);color:#fff}
+.row b{display:block;font-size:16.5px}
+.row .s{color:var(--mut);font-size:13px}
+.row .ch{margin-right:auto;color:var(--mut);font-size:22px}
+.tag{font-size:12px;background:var(--goldl);color:var(--gold-ink);border-radius:8px;padding:3px 9px;margin-right:auto;font-weight:600}
+#nav{
+ position:fixed;bottom:0;left:0;right:0;background:var(--nav-bg);
+ border-top:1px solid var(--border);display:flex;justify-content:center;
+ z-index:10;padding-bottom:env(safe-area-inset-bottom);
+ backdrop-filter:blur(10px);
+}
+#nav .in{display:flex;width:100%;max-width:540px}
+#nav button{
+ flex:1;border:0;background:none;padding:9px 0 8px;color:var(--mut);
+ font-size:12px;cursor:pointer;transition:color .15s ease;
+}
+#nav button svg{
+ display:block;margin:0 auto 3px;width:23px;height:23px;
+ stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+#nav button.on{color:var(--g);font-weight:700}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.chip{border:0;background:var(--gl);color:var(--g);border-radius:20px;padding:8px 14px;font-size:14px;cursor:pointer}
+.chip{
+ border:1px solid var(--border);background:var(--gl);color:var(--g);
+ border-radius:20px;padding:7px 13px;font-size:13.5px;font-weight:600;cursor:pointer;
+}
+.icon-btn{
+ width:38px;height:38px;border-radius:12px;border:1px solid var(--border);
+ background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;
+}
+.icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #text{margin:14px 0}
-.vc{background:var(--card);border:1px solid #efe9da;border-radius:18px;padding:12px 14px;margin:10px 0;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:28px;line-height:2.2;position:relative}
-.vc .vn{display:inline-grid;place-items:center;min-width:30px;height:30px;border:1.5px solid var(--gold);border-radius:50%;color:var(--gold);font-size:14px;font-family:system-ui;vertical-align:middle;margin-left:8px}
-.sn{font-family:system-ui;font-size:15px;font-weight:bold;color:var(--g);margin:16px 4px 0}
+.vc{
+ background:var(--card);border:1px solid var(--border);border-radius:18px;
+ padding:14px 16px;margin:10px 0;
+ font-family:'Amiri','Noto Naskh Arabic',serif;
+ font-size:var(--ayah-size);line-height:2.25;position:relative;
+}
+.vc .vn{
+ display:inline-grid;place-items:center;min-width:30px;height:30px;
+ border:1.5px solid var(--gold);border-radius:50%;color:var(--gold);
+ font-size:13px;font-family:system-ui;vertical-align:middle;margin-left:8px;
+}
+.sn{font-family:system-ui;font-size:15px;font-weight:700;color:var(--g);margin:16px 4px 4px}
 .w{display:inline-block;margin:0 4px;padding:0 5px;border-radius:7px;cursor:pointer}
-.w.hidden{background:#e3e8e4;color:transparent;user-select:none;border-radius:8px}
+.w.hidden{background:var(--hidden-bg);color:transparent;user-select:none;border-radius:8px}
 .w.ok{color:var(--g)}.w.show{color:inherit}
-.w.repeat{background:#fff3cd;color:#7a5b00}
-.w.mark{background:var(--redl);color:#8c1d18;border-bottom:3px solid var(--red)}
-#errbar{display:none;align-items:center;gap:10px;background:var(--redl);color:#8c1d18;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:15px}
-#errbar b{flex:1}#errbar button{border:0;background:var(--red);color:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font-size:14px}
-.micwrap{text-align:center;margin:10px 0 4px;position:sticky;bottom:64px;background:linear-gradient(transparent,var(--bg) 22%);padding:14px 0 6px}
+.w.repeat{background:var(--goldl);color:var(--gold-ink)}
+.w.mark{background:var(--redl);color:var(--red-ink);border-bottom:3px solid var(--red)}
+#errbar{
+ display:none;align-items:center;gap:10px;background:var(--redl);color:var(--red-ink);
+ border-radius:14px;padding:12px 14px;margin:8px 0;font-size:15px;
+}
+.w.errfocus{outline:2px solid var(--red);outline-offset:2px}
+#errbar b{flex:1}
+#errbar button{
+ border:0;background:var(--red);color:#fff;border-radius:10px;
+ padding:8px 12px;cursor:pointer;font-size:14px;font-weight:600;
+}
+.micwrap{
+ text-align:center;margin:10px 0 4px;position:sticky;bottom:var(--navh,86px);
+ background:linear-gradient(transparent,var(--bg) 24%);padding:14px 0 6px;
+}
 .wave{display:flex;gap:4px;justify-content:center;align-items:center;height:34px;margin-bottom:6px}
 .wave i{width:4px;height:8px;border-radius:3px;background:var(--g);opacity:.35}
 .live .wave i{opacity:1;animation:w 0.9s ease-in-out infinite}
 .wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}.wave i:nth-child(5n){animation-delay:.45s}
 @keyframes w{0%,100%{height:8px}50%{height:30px}}
-#start{width:84px;height:84px;border-radius:50%;border:0;background:var(--g);color:#fff;box-shadow:0 0 0 8px #0f5a4622,0 8px 20px #0f5a4655;cursor:pointer;display:grid;place-items:center;margin:0 auto}
+#start{
+ width:84px;height:84px;border-radius:50%;border:0;background:#0F5A46;color:#fff;
+ box-shadow:0 0 0 8px rgba(15,90,70,.16),0 8px 20px rgba(15,90,70,.35);
+ cursor:pointer;display:grid;place-items:center;margin:0 auto;transition:transform .12s ease;
+}
+[data-theme="dark"] #start{background:#238D6C;box-shadow:0 0 0 8px rgba(43,163,126,.18),0 8px 20px rgba(0,0,0,.4)}
+#start:active{transform:scale(.95)}
 #start svg{width:36px;height:36px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round}
-#start.rec{background:var(--red);box-shadow:0 0 0 8px #b3261e22,0 8px 20px #b3261e55}
-#start:disabled{background:#9fb5ad;box-shadow:none}
-#status{color:var(--mut);font-size:14px;min-height:22px;margin-top:8px}
-.mini{display:flex;gap:10px;justify-content:center;margin:12px 0}.mini button{border:0;background:var(--gl);color:var(--g);border-radius:12px;padding:8px 14px;font-size:14px;cursor:pointer}
-.modal{display:none;position:fixed;inset:0;background:#0007;z-index:20;align-items:flex-end;justify-content:center}
+#start.rec{background:var(--red);box-shadow:0 0 0 8px rgba(179,38,30,.18),0 8px 20px rgba(179,38,30,.35)}
+#start:disabled{background:#899B94;box-shadow:none}
+#status{color:var(--mut);font-size:14px;min-height:22px;margin-top:8px;padding-bottom:6px}
+.mini{display:flex;gap:10px;justify-content:center;margin:12px 0}
+.mini button{
+ border:1px solid var(--border);background:var(--gl);color:var(--g);
+ border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;
+}
+.modal{
+ display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;
+ align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);
+}
 .modal.on{display:flex}
-.sheet{background:var(--bg);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:20px 18px 26px;max-height:88%;overflow:auto}
-.sheet.mid{border-radius:24px;margin:auto 16px}
-label.f{display:block;margin:10px 0 4px;font-size:14px;color:var(--mut)}
-.in{width:100%;padding:11px;border:1px solid #d9d2bf;border-radius:12px;background:#fff;font-size:16px}
+.sheet{
+ background:var(--bg);width:100%;max-width:540px;border-radius:24px 24px 0 0;
+ padding:20px 18px 28px;max-height:88%;overflow:auto;
+ border-top:1px solid var(--border);
+}
+.sheet.mid{border-radius:24px;margin:auto 16px;border:1px solid var(--border)}
+label.f{display:block;margin:12px 0 5px;font-size:14px;color:var(--mut);font-weight:600}
+.in{
+ width:100%;padding:11px;border:1px solid var(--border);border-radius:12px;
+ background:var(--input-bg);font-size:16px;color:var(--ink);
+}
 .two{display:flex;gap:10px}.two>*{flex:1}
-.sum td{padding:9px 2px;border-bottom:1px solid #efe9da}.sum td:last-child{text-align:left;font-weight:bold}
-.big{width:84px;height:84px;border-radius:50%;background:var(--gl);color:var(--g);display:grid;place-items:center;margin:4px auto 10px;font-size:40px}
-.sw{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid #efe9da;cursor:pointer}
-.sw input{width:22px;height:22px;accent-color:var(--g)}
-.seg{display:flex;background:var(--gl);border-radius:14px;padding:4px;gap:4px}.seg button{flex:1;border:0;background:none;padding:10px;border-radius:11px;font-size:16px;cursor:pointer;color:var(--g)}.seg button.on{background:var(--g);color:#fff;font-weight:bold}
-.opt{display:block;width:100%;text-align:right;border:2px solid #e6dfcc;background:var(--card);border-radius:18px;padding:16px;margin:10px 0;cursor:pointer}.opt.on{border-color:var(--g);background:#f1f8f5}.opt b{font-size:20px;display:block}
-.note{background:var(--goldl);color:#5d4708;border-radius:14px;padding:12px;font-size:13px;line-height:1.7;margin:12px 0}
-#verdict{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--g);padding:12px;text-align:center;z-index:30}
-#verdict button{margin:3px;padding:10px 14px;border-radius:10px;border:1px solid var(--g);background:#fff}
-#verdict .primary{background:var(--g);color:#fff}#verdict .rec{background:var(--red);border-color:var(--red);color:#fff}
-.small{font-size:12px;color:var(--mut)}
+.sum td{padding:9px 2px;border-bottom:1px solid var(--border)}
+.sum td:last-child{text-align:left;font-weight:700}
+.big{
+ width:80px;height:80px;border-radius:50%;background:var(--gl);color:var(--g);
+ display:grid;place-items:center;margin:4px auto 10px;font-size:38px;
+}
+.sw{
+ display:flex;align-items:center;justify-content:space-between;padding:14px 4px;
+ border-bottom:1px solid var(--border);cursor:pointer;gap:12px;
+}
+.sw:last-child{border-bottom:0}
+.sw input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--border);position:relative;flex:none;cursor:pointer;transition:background .18s ease;margin:0}
+.sw input[type="checkbox"]::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s ease}
+.sw input[type="checkbox"]:checked{background:var(--g)}
+.sw input[type="checkbox"]:checked::after{transform:translateX(-18px)}
+.sw input[type="checkbox"]:focus-visible{outline:2px solid var(--gold,#C9A24B);outline-offset:2px}
+.seg{display:flex;background:var(--gl);border-radius:14px;padding:4px;gap:4px}
+.seg button{
+ flex:1;border:0;background:none;padding:10px;border-radius:11px;
+ font-size:15px;cursor:pointer;color:var(--g);font-weight:600;
+}
+.seg button.on{background:#0F5A46;color:#fff}
+[data-theme="dark"] .seg button.on{background:#238D6C}
+.opt{
+ display:block;width:100%;text-align:right;border:2px solid var(--border);
+ background:var(--card);border-radius:18px;padding:15px;margin:10px 0;cursor:pointer;
+}
+.opt.on{border-color:var(--g);background:var(--gl)}
+.opt b{font-size:19px;display:block}
+.note{
+ background:var(--goldl);color:var(--gold-ink);border-radius:14px;
+ padding:12px 14px;font-size:13px;line-height:1.7;margin:12px 0;
+}
+#verdict{
+ display:none;position:fixed;bottom:0;left:0;right:0;background:var(--card);
+ border-top:2px solid var(--g);padding:14px;text-align:center;z-index:30;
+}
+#verdict button{
+ margin:4px;padding:10px 14px;border-radius:10px;border:1px solid var(--g);
+ background:var(--card);cursor:pointer;font-weight:600;
+}
+#verdict .primary{background:#0F5A46;color:#fff}
+#verdict .rec{background:var(--red);border-color:var(--red);color:#fff}
+.small{font-size:12.5px;color:var(--mut);line-height:1.6}
 .fi{width:18px;height:18px;stroke:var(--gold);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;margin-left:6px}
-.fld{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #d9d2bf;border-radius:12px;padding:0 10px}.fld span{color:var(--mut);font-size:14px}.fld .in{border:0;text-align:center;font-size:20px;font-weight:bold;padding:11px 0;background:none}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1.5px solid #d9d2bf;background:#fff;border-radius:20px;padding:8px 16px;font-size:15px;cursor:pointer;color:var(--ink)}.chips button.on{background:var(--g);border-color:var(--g);color:#fff;font-weight:bold}
-select.in{appearance:none;-webkit-appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7a74' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>") no-repeat 14px center;padding-left:38px}
+.fld{display:flex;align-items:center;gap:8px;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:0 10px}
+.fld span{color:var(--mut);font-size:14px}
+.fld .in{border:0;text-align:center;font-size:20px;font-weight:700;padding:11px 0;background:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{
+ border:1.5px solid var(--border);background:var(--input-bg);border-radius:20px;
+ padding:8px 16px;font-size:15px;cursor:pointer;color:var(--ink);
+}
+.chips button.on{background:#0F5A46;border-color:#0F5A46;color:#fff;font-weight:700}
+[data-theme="dark"] .chips button.on{background:#238D6C;border-color:#238D6C}
+select.in{
+ appearance:none;-webkit-appearance:none;
+ background:var(--input-bg) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7a74' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>") no-repeat 14px center;
+ padding-left:38px;
+}
 .ay{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:26px;line-height:2.1}
-.back{border:0;background:none;color:var(--g);font-size:15px;padding:6px 0;cursor:pointer}
-.brand{display:flex;align-items:center;gap:10px}.brand img{width:44px;height:44px;border-radius:12px}.brand b{font-size:22px;color:var(--g)}
-</style></head><body>
+.back{border:0;background:none;color:var(--g);font-size:15px;font-weight:700;padding:6px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.brand img{width:46px;height:46px;border-radius:13px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.brand b{font-size:21px;color:var(--g)}
+.qbox{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:28px;line-height:2.2;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin:12px 0}
+.ansbox{background:var(--gl);border-radius:14px;padding:14px;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:25px;line-height:2.1;margin:10px 0}
+.mc-opt{display:block;width:100%;text-align:right;background:var(--card);border:2px solid var(--border);border-radius:14px;padding:13px;margin:8px 0;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:23px;line-height:1.9;cursor:pointer}
+.mc-opt.right{border-color:var(--g);background:var(--gl)}
+.mc-opt.wrong{border-color:var(--red);background:var(--redl)}
+.t-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.t-row select{flex:1;min-width:130px}
+.t-row input{width:64px;text-align:center}
+.range-wrap{display:flex;align-items:center;gap:12px;padding:8px 4px}
+.range-wrap input[type="range"]{flex:1;accent-color:var(--g)}
+.mut-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px;margin:12px 0}
+.mut-src{margin-top:12px;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:23px;line-height:2;color:var(--g);padding-bottom:10px;border-bottom:1px solid var(--border)}
+.mut-tag{font-family:system-ui;font-size:12px;font-weight:700;color:var(--gold-ink);background:var(--goldl);padding:2px 8px;border-radius:8px;display:inline-block;margin-bottom:4px}
+.mut-match{padding:10px 0 2px;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:21px;line-height:1.95;border-bottom:1px dashed var(--border)}
+.mut-match:last-child{border-bottom:0}
+#upd{position:fixed;inset-inline:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--gd,#093428);color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#upd.on{display:flex}
+#upd button{border:0;background:var(--gold,#b8923a);color:#fff;font-weight:700;border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
 <div id="app">
 
+<!-- 1. الرئيسية الاحترافية -->
 <section class="view on" id="v-home">
- <div class="brand"><img src="2-icon-192.png" alt=""><div><div class="sub">السلام عليكم</div><b>أنيسي</b></div></div>
+ <div class="top" style="margin-bottom:8px">
+  <div class="brand">
+   <img src="2-icon-192.png" alt="شعار أنيسي">
+   <div><div class="sub">السلام عليكم</div><b>أنيسي</b></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+   <button class="chip" id="h-riw-pill"></button>
+   <button class="icon-btn" id="h-dark-btn" aria-label="تبديل المظهر">
+    <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+   </button>
+  </div>
+ </div>
+
  <div class="card hero">
   <div class="sub">وردك اليوم</div>
   <h1 id="h-title">سورة الفاتحة</h1>
   <div class="sub" id="h-sub"></div>
   <div class="bar"><i id="h-bar"></i></div>
   <div class="sub" id="h-prog"></div>
-  <button class="btn gold" id="h-go" style="margin-top:12px">ابدأ التسميع</button>
+  <div class="hero-acts">
+   <button class="btn gold" id="h-go">ابدأ التسميع</button>
+   <button class="btn btn-glass" id="h-quick-test">اختبار سريع</button>
+  </div>
  </div>
+
  <div class="stats">
-  <div class="card stat"><b id="h-streak">0</b><span>يوم متتالٍ</span></div>
+  <div class="card stat"><b id="h-streak">0</b><span>أيام متتالية</span></div>
   <div class="card stat"><b id="h-mem">0</b><span>آية محفوظة</span></div>
+  <div class="card stat"><b id="h-mis-cnt">0</b><span>للمراجعة</span></div>
  </div>
+
+ <div class="card" style="padding:14px 16px">
+  <div class="top"><b style="font-size:15px">نشاط الأسبوع</b><span class="small" id="h-week-lbl"></span></div>
+  <div class="week" id="h-week"></div>
+ </div>
+
+ <h2>الوصول السريع</h2>
+ <div class="qgrid">
+  <button class="qtile" id="q-rec">
+   <span class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+   <span><b>المصحّح</b><span>تسميع بالصوت</span></span>
+  </button>
+  <button class="qtile" id="q-mut">
+   <span class="ic c-gold"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg></span>
+   <span><b>المتشابهات</b><span>حسب السورة أو الجزء</span></span>
+  </button>
+  <button class="qtile" id="q-tests">
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M5 4h14v16H5z"/></svg></span>
+   <span><b>الاختبارات</b><span>تثبيت الحفظ</span></span>
+  </button>
+  <button class="qtile" id="q-mus">
+   <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></svg></span>
+   <span><b>المصحف</b><span>قراءة السور</span></span>
+  </button>
+ </div>
+
  <h2>للمراجعة اليوم</h2>
  <div id="h-rev"></div>
 </section>
 
+<!-- 2. المصحّح -->
 <section class="view" id="v-rec">
- <div class="top"><div><b id="r-title" style="font-size:19px"></b><div class="sub" id="r-sub"></div></div><button class="chip" id="r-change">تغيير النطاق</button></div>
+ <div class="top">
+  <div><b id="r-title" style="font-size:19px"></b><div class="sub" id="r-sub"></div></div>
+  <button class="chip" id="r-change">تغيير النطاق</button>
+ </div>
  <div id="text"></div>
  <div id="errbar"><b id="err-t"></b><button id="err-b">أعد الآية</button></div>
- <div class="micwrap" id="micwrap"><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <button id="start" disabled aria-label="ابدأ"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  <div id="status">جارٍ تحميل النموذج…</div></div>
- <div class="mini"><button id="reset">إعادة من البداية</button><button id="skip">تخطَّ كلمة</button></div>
- <div class="note"><b>نسخة تجريبية.</b> التصحيح بالحروف فقط: لا يتحقق من الحركات ولا المدود ولا الفرق بين قالون وحفص. الصوت يبقى في هاتفك ولا يُحفظ. «راجع هذه الكلمة» ليست حكما بالخطأ.</div>
+ <div class="micwrap" id="micwrap">
+  <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <button id="start" disabled aria-label="ابدأ التسميع">
+   <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <div id="status">جارٍ تحميل النموذج…</div>
+ </div>
+ <div class="mini">
+  <button id="reset">إعادة من البداية</button>
+  <button id="skip">تخطَّ كلمة</button>
+ </div>
+ <div class="note"><b>نسخة تجريبية.</b> التصحيح بالحروف فقط: لا يتحقق من الحركات ولا المدود ولا الفرق بين قالون وحفص. الصوت يبقى في هاتفك ولا يُحفظ. «راجع هذه الكلمة» تنبيه للمراجعة وليس حكماً بالخطأ.</div>
 </section>
 
+<!-- 3. الاختبارات والمتشابهات -->
+<section class="view" id="v-tests">
+ <div id="t-body"></div>
+</section>
+
+<!-- 4. المكتبة -->
 <section class="view" id="v-lib">
- <h1>المكتبة</h1><div class="sub">نصوص للقراءة، بلا تصحيح</div>
- <button class="row" id="l-mus"><span class="ic">📖</span><span><b>المصحف</b><span class="s">حفص وقالون · ١١٤ سورة</span></span><span class="ch">‹</span></button>
- <button class="row" id="l-tafsir"><span class="ic">📚</span><span><b>التفسير الميسر</b><span class="s">مجمع الملك فهد</span></span><span class="tag">قريبا</span></button>
- <button class="row" id="l-jaz"><span class="ic">📜</span><span><b>المقدّمة الجزرية</b><span class="s">متن في التجويد · ١٠٧ أبيات</span></span><span class="tag">قريبا</span></button>
- 
- <div class="note">النصوص تُعرض كما هي دون تعديل مع ذكر المصدر والإصدار.</div>
+ <h1>المكتبة</h1>
+ <div class="sub">نصوص للقراءة والمراجعة، بلا تصحيح</div>
+ <button class="row" id="l-mus">
+  <span class="ic c-dark"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></svg></span>
+  <span><b>المصحف الشريف</b><span class="s">حفص وقالون · 114 سورة</span></span>
+  <span class="ch">‹</span>
+ </button>
+ <button class="row" id="l-tafsir" disabled style="opacity:.62">
+  <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 6.5c-2.5-1.5-5.5-1.5-8 0v12c2.5-1.5 5.5-1.5 8 0m0-12c2.5-1.5 5.5-1.5 8 0v12c-2.5-1.5-5.5-1.5-8 0m0-12v12"/></svg></span>
+  <span><b>التفسير الميسر</b><span class="s">مجمع الملك فهد</span></span>
+  <span class="tag">قريباً</span>
+ </button>
+ <button class="row" id="l-jaz" disabled style="opacity:.62">
+  <span class="ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></span>
+  <span><b>المقدّمة الجزرية</b><span class="s">متن في التجويد · 107 أبيات</span></span>
+  <span class="tag">قريباً</span>
+ </button>
+ <div class="note">النصوص القرآنية تُعرض كما هي دون تعديل مع ذكر المصدر والإصدار.</div>
 </section>
 
+<!-- قارئ المصحف -->
 <section class="view" id="v-read">
- <button class="back" id="rd-back">‹ المصحف</button>
+ <button class="back" id="rd-back">› المكتبة</button>
  <div id="rd-body"></div>
 </section>
 
+<!-- 5. الإعدادات -->
 <section class="view" id="v-set">
  <h1>الإعدادات</h1>
- <h2>التصحيح</h2>
+ <h2>المظهر والقراءة</h2>
  <div class="card">
-  <label class="f">الرواية</label>
+  <label class="sw">
+   <span><b>الوضع الليلي</b><div class="small">مظهر داكن مريح للعين أثناء القراءة الليلية</div></span>
+   <input type="checkbox" id="s-dark">
+  </label>
+  <label class="f">حجم خط الآيات: <span id="fsize-val">28</span></label>
+  <div class="range-wrap">
+   <span class="small">صغير</span>
+   <input type="range" id="s-fsize" min="22" max="36" step="2" value="28">
+   <span class="small">كبير</span>
+  </div>
+ </div>
+
+ <h2>التصحيح والتسميع</h2>
+ <div class="card">
+  <label class="f" style="margin-top:0">الرواية المعتمدة</label>
   <div class="seg" id="s-riw"><button data-r="haf">حفص عن عاصم</button><button data-r="qal">قالون عن نافع</button></div>
   <select id="riwaya" style="display:none"><option value="qal">قالون</option><option value="haf">حفص</option></select>
-  <label class="sw"><span><b>الاهتزاز عند الخطأ</b><div class="small">نبضة خفيفة عند كلمة غير صحيحة</div></span><input type="checkbox" id="vib"></label>
-  <button class="btn pale" id="vib-test" style="font-size:15px;margin:10px 0">جرّب الاهتزاز</button><div class="small" id="vib-msg"></div>
-  <label class="sw"><span><b>إخفاء الآيات</b><div class="small">تظهر الكلمة عند قراءتها صحيحة</div></span><input type="checkbox" id="s-hide" checked></label>
+  <label class="sw">
+   <span><b>الاهتزاز عند الخطأ</b><div class="small">نبضة خفيفة عند تعثّر الكلمة</div></span>
+   <input type="checkbox" id="vib">
+  </label>
+  <button class="btn pale" id="vib-test" style="font-size:15px;margin:10px 0">جرّب الاهتزاز</button>
+  <div class="small" id="vib-msg"></div>
+  <label class="sw">
+   <span><b>إخفاء الآيات</b><div class="small">تظهر الكلمة تلقائياً عند قراءتها صحيحة</div></span>
+   <input type="checkbox" id="s-hide" checked>
+  </label>
  </div>
+
+ <h2>النسخ الاحتياطي للبيانات</h2>
+ <div class="card">
+  <div class="small">احفظ نسخة من محفوظك وسجل الأخطاء لتفادي ضياعها عند مسح ذاكرة الهاتف.</div>
+  <div class="two" style="margin-top:10px">
+   <button class="btn pale" id="bk-exp" style="font-size:14.5px">تصدير السجل</button>
+   <label class="btn pale" style="font-size:14.5px;display:block">استيراد السجل<input type="file" id="bk-imp" accept=".json" style="display:none"></label>
+  </div>
+  <div class="small" id="bk-msg" style="margin-top:6px"></div>
+ </div>
+
  <h2>أدوات المقرئ</h2>
  <div class="card">
-  <div class="small">اضغط على أي كلمة في صفحة التسميع لتسجيل حكمك. تُحفظ على هاتفك فقط.</div>
-  <div class="two" style="margin-top:10px"><button class="btn pale" id="export" style="font-size:15px">تصدير الأحكام</button><div class="small" id="count" style="align-self:center;text-align:center"></div></div>
-  <label class="f">اختبار بملف صوتي</label><input type="file" id="file" accept="audio/*">
+  <div class="small">اضغط على أي كلمة في صفحة التسميع لتسجيل حكمك. تُحفظ الأحكام على هاتفك فقط.</div>
+  <div class="two" style="margin-top:10px">
+   <button class="btn pale" id="export" style="font-size:15px">تصدير الأحكام</button>
+   <div class="small" id="count" style="align-self:center;text-align:center"></div>
+  </div>
+  <label class="f">اختبار بملف صوتي</label>
+  <input type="file" id="file" accept="audio/*" class="in">
  </div>
+
  <h2>عن التطبيق</h2>
- <div class="card"><b>مجاني لوجه الله</b><div class="small">بلا إعلانات ولا اشتراكات. التسجيل يُعالج في جهازك ولا يُرسل.</div></div>
+ <div class="card">
+  <b>مجاني لوجه الله</b>
+  <div class="small">بلا إعلانات ولا اشتراكات. التسجيل يُعالج في جهازك ولا يُرسل لأي خادم.</div>
+ </div>
  <div class="small" style="line-height:1.7;margin-top:10px" dir="ltr">Quran text: King Fahd Glorious Quran Printing Complex (KFGQPC), Qalun v10 and Hafs v18, shown unmodified, used for a free non-commercial test. Recognition model: Abdou/quran-asr-small (MIT). Runtime: ONNX Runtime (MIT). Hizb/rub/thumn boundaries: quran-center/quran-meta (MIT).</div>
 </section>
 
+<!-- شريط التنقل السفلي الموحد (5 تبويبات) -->
 <nav id="nav"><div class="in">
  <button data-v="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>الرئيسية</button>
  <button data-v="rec"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>المصحّح</button>
- <button id="nav-tests"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M5 4h14v16H5z"/></svg>الاختبارات</button>
+ <button data-v="tests"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M5 4h14v16H5z"/></svg>الاختبارات</button>
  <button data-v="lib"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></svg>المكتبة</button>
  <button data-v="set"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>الإعدادات</button>
 </div></nav>
 </div>
 
+<!-- نافذة اختيار الرواية لأول مرة -->
 <div class="modal" id="picker"><div class="sheet mid" style="text-align:center">
- <img src="2-icon-192.png" width="72" height="72" style="border-radius:18px" alt="">
- <h1 style="margin-top:10px">بأيّ رواية تحفظ؟</h1><div class="sub">المصحّح يتبع نصّ الرواية التي تختارها. تقدر تبدّلها في أيّ وقت.</div>
- <button class="opt on" data-r="haf"><b>حفص عن عاصم</b><span class="sub">الأكثر انتشارا</span></button>
+ <img src="2-icon-192.png" width="76" height="76" style="border-radius:18px" alt="شعار أنيسي">
+ <h1 style="margin-top:10px">بأيّ رواية تحفظ؟</h1>
+ <div class="sub">المصحّح يتبع نصّ الرواية التي تختارها، ويمكنك تغييرها في أي وقت من الإعدادات.</div>
+ <button class="opt on" data-r="haf"><b>حفص عن عاصم</b><span class="sub">الأكثر انتشاراً</span></button>
  <button class="opt" data-r="qal"><b>قالون عن نافع</b><span class="sub">رواية أهل تونس وليبيا</span></button>
- <div class="note" style="text-align:right">نسخة تجريبية: الرواية قيد المراجعة من مقرئ مختص. التصحيح الآلي مساعد وليس بديلا عن المعلّم.</div>
+ <div class="note" style="text-align:right">نسخة تجريبية: التصحيح الآلي مساعد على الحفظ والمراجعة وليس بديلاً عن المعلّم والمقرئ.</div>
  <button class="btn green" id="pk-go">متابعة</button>
 </div></div>
 
+<!-- نافذة تغيير النطاق -->
 <div class="modal" id="sheet"><div class="sheet">
  <h2 style="margin-top:0">نطاق التسميع</h2>
  <div id="g-sura"><label class="f"><svg class="fi" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></svg>السورة</label><select class="in" id="sura"></select></div>
  <div id="g-ay"><label class="f"><svg class="fi" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>الآيات</label>
-  <div class="two"><div class="fld"><span>من</span><input class="in" id="from" type="number" inputmode="numeric" min="1" value="1"></div><div class="fld"><span>إلى</span><input class="in" id="to" type="number" inputmode="numeric" min="1" value="1"></div></div></div>
+  <div class="two"><div class="fld"><span>من</span><input class="in" id="from" type="number" inputmode="numeric" min="1" value="1"></div><div class="fld"><span>إلى</span><input class="in" id="to" type="number" inputmode="numeric" min="1" value="1"></div></div>
+ </div>
  <label class="f"><svg class="fi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>أو حسب الورد</label>
  <div class="chips" id="sc-seg"><button data-s="custom">آيات</button><button data-s="sura">السورة كاملة</button><button data-s="hizb">حزب</button><button data-s="rub">ربع</button><button data-s="thumn">ثمن</button></div>
  <select class="in" id="scope" style="display:none"><option value="custom">آيات مخصصة</option><option value="sura">السورة كاملة</option><option value="hizb">حزب</option><option value="rub">ربع</option><option value="thumn">ثمن</option></select>
@@ -174,13 +543,28 @@ select.in{appearance:none;-webkit-appearance:none;background:#fff url("data:imag
  <button class="btn green" id="sh-ok" style="margin-top:18px">تم</button>
 </div></div>
 
+<!-- نافذة ملخص الجلسة -->
 <div class="modal" id="summary"><div class="sheet mid" style="text-align:center">
- <div class="big">✓</div><h1>أحسنت</h1><div class="sub" id="sm-sub"></div>
- <table class="sum" style="width:100%;margin:12px 0"><tr><td>كلمات صحيحة</td><td id="sm-ok"></td></tr><tr><td>كلمات تحتاج مراجعة</td><td id="sm-rv"></td></tr><tr><td>المدة</td><td id="sm-t"></td></tr></table>
+ <div class="big">✓</div>
+ <h1>أحسنت</h1>
+ <div class="sub" id="sm-sub"></div>
+ <table class="sum" style="width:100%;margin:12px 0">
+  <tr><td>كلمات صحيحة</td><td id="sm-ok"></td></tr>
+  <tr><td>كلمات تحتاج مراجعة</td><td id="sm-rv"></td></tr>
+  <tr><td>المدة</td><td id="sm-t"></td></tr>
+ </table>
  <div id="sm-words" class="ay" style="font-size:22px"></div>
  <button class="btn green" id="sm-rev" style="margin:10px 0">راجع هذه الكلمات</button>
  <button class="btn pale" id="sm-close">إغلاق</button>
 </div></div>
 
-<div id="verdict"><div id="vword" style="font-size:24px"></div><button class="primary" data-v="right">حكم المقرئ: القراءة صحيحة</button> <button class="rec" data-v="wrong">حكم المقرئ: خاطئة</button> <button data-v="close">إغلاق</button></div>
-<script type="module" src="app.js"></script></body></html>
+<div id="verdict">
+ <div id="vword" style="font-size:24px;margin-bottom:8px"></div>
+ <button class="primary" data-v="right">حكم المقرئ: القراءة صحيحة</button>
+ <button class="rec" data-v="wrong">حكم المقرئ: خاطئة</button>
+ <button data-v="close">إغلاق</button>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

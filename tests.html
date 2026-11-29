@@ -1,4 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="3-favicon-48.png">
 <title>الاختبارات - أنيسي</title>
 <style>
 :root{--g:#0f5a46;--gd:#093428;--gold:#b8923a;--bg:#f7f4ec}
@@ -24,6 +25,7 @@ button.bad{background:#fde7e5;border:0;color:#8c1d18;border-radius:10px;padding:
 .nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;display:flex;justify-content:space-around;padding:8px 0;font-size:13px}
 .nav a{color:#555;text-decoration:none;text-align:center}.nav a.on{color:var(--g);font-weight:700}
 .pad{height:70px}
+.ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style></head><body>
 <header><span>الاختبارات</span><a href="index.html">الرجوع إلى التسميع</a></header>
 <main id="m">جارٍ التحميل…</main><div class="pad"></div>
@@ -55,7 +57,7 @@ function mistakeVerses(){const m=LS.get('anisi_mistakes',{});return Object.keys(
 function simGroupsFor(vs){const set=new Set(vs.map(v=>key(...v))),out=[];for(const e of (MUT[riwaya]||[])){const grp=[e.s[0],...e.m.map(x=>x[0])];if(grp.some(v=>set.has(key(...v)))&&grp.every(v=>texts[riwaya][v[0]]&&texts[riwaya][v[0]][v[1]-1]))out.push(grp)}return out}
 // question builders
 function qComplete(s,a,hideFrac){const w=words(verse(s,a));const n=Math.max(1,Math.min(w.length-1,Math.round(w.length*(1-hideFrac))));return{s,a,kind:'complete',title:'أكمل الآية',prompt:w.slice(0,n).join(' ')+' …',answer:w.join(' '),ref:ref(s,a)}}
-function qNext(s,a){const ns=texts[riwaya][s];if(!ns||a>=ns.length)return qComplete(s,a,.5);return{s,a,kind:'next',title:'ما الآية التي بعدها؟',prompt:verse(s,a),answer:verse(s,a+1),ref:'بعد '+ref(s,a),mark:[s,a]}}
+function qNext(s,a){const ns=texts[riwaya][s];if(!ns||a>=ns.length)return qComplete(s,a,.5);return{s,a,kind:'next',title:'ما الآية التي تليها؟',prompt:verse(s,a),answer:verse(s,a+1),ref:'بعد '+ref(s,a),mark:[s,a]}}
 function qWhere(s,a){return{s,a,kind:'where',title:'من أي سورة هذه الآية؟',prompt:verse(s,a),answer:SURA[s-1]+' - الآية '+a,ref:''}}
 function qPage(p){const pg=PAGES_FOR().find(x=>(x[2]||0)==p)||PAGES_FOR()[p-1];const [s,a]=pg;const w=words(verse(s,a));return{s,a,kind:'page',title:'أكمل: بداية صفحة '+p,prompt:w.slice(0,Math.min(3,w.length-1)).join(' ')+' …',answer:w.join(' ')+'\n('+ref(s,a)+')',ref:'صفحة '+p}}
 function qSimilar(group,target){const [s,a]=target;const w=words(verse(s,a));const cut=Math.max(2,Math.ceil(w.length/2));
@@ -67,55 +69,55 @@ const ref=(s,a)=>'سورة '+SURA[s-1]+' - الآية '+a;
 function pageStartsInMem(vs){const set=new Set(vs.map(v=>key(...v)));const out=[];PAGES_FOR().forEach(([s,a,p],i)=>{if(set.has(key(s,a)))out.push(p||i+1)});return out}
 // session
 let S=null;
-function start(qs,label){if(!qs.length){M.innerHTML='<div class="box">ما لقيناش أسئلة كافية. زيد حدد المحفوظ في الإعدادات (الأسفل) ثم عاود.</div><button class="ghost" onclick="home()">رجوع</button>';return}
+function start(qs,label){if(!qs.length){M.innerHTML='<div class="box">لا توجد أسئلة كافية ضمن النطاق المحدد. حدّد محفوظك ثم أعد المحاولة.</div><button class="ghost" onclick="home()">رجوع</button>';return}
  S={qs,i:0,ok:0,label,done:false};show()}
 function show(){const q=S.qs[S.i];const pct=Math.round(S.i/S.qs.length*100);
  let h=`<div class="hint">${S.label} · سؤال ${S.i+1} من ${S.qs.length}</div><div class="bar"><i style="width:${pct}%"></i></div><h2>${q.title}</h2><div class="q">${q.prompt}</div>`;
  if(q.kind==='mc'){q.options.forEach((o,i)=>h+=`<button class="opt" onclick="choose(${i})">${o.t}</button>`);h+='<div id="r"></div>'}
- else h+='<div id="r"><button class="primary" onclick="reveal()">أظهر الجواب</button></div>';
+ else h+='<div id="r"><button class="primary" onclick="reveal()">أظهر الإجابة</button></div>';
  M.innerHTML=h}
-function reveal(){const q=S.qs[S.i];document.getElementById('r').innerHTML=`<div class="ans">${q.answer.replace(/\n/g,'<br>')}</div><div class="hint">${q.ref}</div><p>هل جاوبت صح؟</p><button class="primary" onclick="grade(true)">أصبت</button> <button class="bad" onclick="grade(false)">أخطأت</button>`}
+function reveal(){const q=S.qs[S.i];document.getElementById('r').innerHTML=`<div class="ans">${q.answer.replace(/\n/g,'<br>')}</div><div class="hint">${q.ref}</div><p>هل كانت إجابتك صحيحة؟</p><button class="primary" onclick="grade(true)">أصبت</button> <button class="bad" onclick="grade(false)">أخطأت</button>`}
 function choose(i){const q=S.qs[S.i];const bs=[...document.querySelectorAll('.opt')];bs.forEach((b,j)=>{b.disabled=true;if(q.options[j].ok)b.classList.add('right');else if(j==i)b.classList.add('wrong');b.innerHTML+=`<div class="hint">${q.options[j].ref||''}</div>`});document.getElementById('r').innerHTML=`<div class="hint">${q.ref}</div><button class="primary" onclick="grade(${q.options[i].ok},true)">التالي</button>`}
 function grade(ok){const q=S.qs[S.i];record(q.s,q.a,ok);if(ok)S.ok++;S.i++;S.i>=S.qs.length?finish():show()}
-function finish(){const n=S.qs.length;M.innerHTML=`<h2>النتيجة</h2><div class="box"><div style="font-size:40px;color:var(--g)">${S.ok} / ${n}</div><div class="bar"><i style="width:${S.ok/n*100}%"></i></div><p>${S.ok==n?'ما شاء الله، كل الأجوبة صح.':'الآيات اللي أخطأت فيها تلقاها في «أخطائي».'}</p></div><button class="primary" onclick="home()">الاختبارات</button>`}
+function finish(){const n=S.qs.length;M.innerHTML=`<h2>النتيجة</h2><div class="box"><div style="font-size:40px;color:var(--g)">${S.ok} / ${n}</div><div class="bar"><i style="width:${S.ok/n*100}%"></i></div><p>${S.ok==n?'ما شاء الله، جميع إجاباتك صحيحة.':'الآيات التي أخطأت فيها ستجدها في قسم «أخطائي» للمراجعة.'}</p></div><button class="primary" onclick="home()">الاختبارات</button>`}
 // modes
 function mixed(vs,n,opts={}){const types=opts.types||['complete','next','where'];const st=stats();const w=vs.map(v=>[v,1+(st[key(...v)]?.bad||0)*2]);const qs=[];
  for(let i=0;i<n&&w.length;i++){let t=w.reduce((a,b)=>a+b[1],0),r=Math.random()*t,v=w[0][0];for(const x of w){r-=x[1];if(r<=0){v=x[0];break}}
   const ty=pick(types);const [s,a]=v;qs.push(ty=='next'?qNext(s,a):ty=='where'?qWhere(s,a):qComplete(s,a,opts.hide??.5))}return qs}
-function needMem(){if(memVerses().length)return false;M.innerHTML='<div class="box">حدد أولا المحفوظ متاعك باش تتولد الأسئلة منو.</div><button class="primary" onclick="settings()">تحديد المحفوظ</button> <button class="ghost" onclick="home()">رجوع</button>';return true}
+function needMem(){if(memVerses().length)return false;M.innerHTML='<div class="box">حدّد أولاً الآيات التي تحفظها لتُولَّد الأسئلة منها.</div><button class="primary" onclick="settings()">تحديد المحفوظ</button> <button class="ghost" onclick="home()">رجوع</button>';return true}
 function today(){if(needMem())return;start(mixed(memVerses(),10),'اختبار اليوم')}
 function random(){if(needMem())return;start(mixed(shuffle(memVerses()).slice(0,60),10),'اختبار عشوائي')}
-function pagesMode(){if(needMem())return;const ps=pageStartsInMem(memVerses());if(!ps.length){M.innerHTML='<div class="box">ما فماش بداية صفحة داخل المحفوظ المحدد. وسّع المحفوظ (مثلا سورة كاملة).</div><button class="ghost" onclick="home()">رجوع</button>';return}
+function pagesMode(){if(needMem())return;const ps=pageStartsInMem(memVerses());if(!ps.length){M.innerHTML='<div class="box">لا توجد بداية صفحة ضمن المحفوظ المحدد. وسّع محفوظك (مثلاً سورة كاملة) ثم أعد المحاولة.</div><button class="ghost" onclick="home()">رجوع</button>';return}
  start(shuffle(ps).slice(0,10).map(qPage),'بدايات الصفحات')}
 function similarMode(){if(needMem())return;const vs=memVerses(),gs=simGroupsFor(vs);const qs=[];for(const g of shuffle(gs)){const inMem=g.filter(v=>vs.some(m=>key(...m)==key(...v)));if(!inMem.length)continue;qs.push(qSimilar(g,pick(inMem)));if(qs.length>=10)break}
- if(!qs.length){M.innerHTML='<div class="box">ما لقيناش آيات متشابهة داخل المحفوظ المحدد.</div><button class="ghost" onclick="home()">رجوع</button>';return}start(qs,'المتشابهات')}
-function mistakes(){const vs=mistakeVerses();if(!vs.length){M.innerHTML='<div class="box">ما عندكش أخطاء مسجلة حاليا. الآيات اللي تخطئ فيها في الاختبارات تتجمع هنا. وبعد تفعيل التسميع تتجمع الكلمات المعلّمة كذلك.</div><button class="ghost" onclick="home()">رجوع</button>';return}
+ if(!qs.length){M.innerHTML='<div class="box">لا توجد آيات متشابهة ضمن المحفوظ المحدد.</div><button class="ghost" onclick="home()">رجوع</button>';return}start(qs,'المتشابهات')}
+function mistakes(){const vs=mistakeVerses();if(!vs.length){M.innerHTML='<div class="box">لا توجد أخطاء مسجلة حالياً. تُجمع هنا الآيات التي تخطئ فيها في الاختبارات والكلمات المعلّمة في التسميع.</div><button class="ghost" onclick="home()">رجوع</button>';return}
  start(shuffle(vs).slice(0,15).map(([s,a])=>qComplete(s,a,.4)),'أخطائي')}
 function custom(){M.innerHTML=`<h2>اختبار مخصص</h2><div class="box">
-<label>النوع <select id="ct"><option value="complete">إكمال الآية</option><option value="next">الآية التي بعدها</option><option value="where">من أي سورة</option><option value="page">بدايات الصفحات</option><option value="similar">المتشابهات</option></select></label><br>
-<label>الصعوبة <select id="cd"><option value=".7">سهل (نعطيك أغلب الآية)</option><option value=".5" selected>متوسط</option><option value=".25">صعب (كلمات قليلة فقط)</option></select></label><br>
+<label>النوع <select id="ct"><option value="complete">إكمال الآية</option><option value="next">الآية التي تليها</option><option value="where">من أي سورة</option><option value="page">بدايات الصفحات</option><option value="similar">المتشابهات</option></select></label><br>
+<label>الصعوبة <select id="cd"><option value=".7">سهل (إظهار أغلب الآية)</option><option value=".5" selected>متوسط</option><option value=".25">صعب (كلمات قليلة فقط)</option></select></label><br>
 <label>السورة <select id="cs"><option value="0">كل المحفوظ</option>${SURA.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('')}</select></label><br>
 <label>عدد الأسئلة <input id="cn" type="number" min="3" max="30" value="10" style="width:70px"></label></div>
-<button class="primary" onclick="runCustom()">ابدأ</button> <button class="ghost" onclick="home()">رجوع</button>`}
+<button class="primary" onclick="runCustom()">ابدأ الاختبار</button> <button class="ghost" onclick="home()">رجوع</button>`}
 function runCustom(){const t=document.getElementById('ct').value,hide=1-parseFloat(document.getElementById('cd').value),sid=+document.getElementById('cs').value,n=+document.getElementById('cn').value||10;
  let vs=sid?texts[riwaya][sid].map((_,i)=>[sid,i+1]):memVerses();if(!vs.length){needMem();return}
  if(t=='page'){let ps=pageStartsInMem(vs);if(!ps.length){start([],'');return}return start(shuffle(ps).slice(0,n).map(qPage),'اختبار مخصص')}
  if(t=='similar'){const gs=simGroupsFor(vs),qs=[];for(const g of shuffle(gs)){const im=g.filter(v=>vs.some(m=>key(...m)==key(...v)));if(im.length)qs.push(qSimilar(g,pick(im)));if(qs.length>=n)break}return start(qs,'اختبار مخصص')}
  start(mixed(vs,n,{types:[t],hide:1-hide}),'اختبار مخصص')}
-function settings(){const cur=mem();M.innerHTML=`<h2>المحفوظ متاعي</h2><div class="box"><label>الرواية <select id="rw"><option value="haf" ${riwaya=='haf'?'selected':''}>حفص</option><option value="qal" ${riwaya=='qal'?'selected':''}>قالون</option></select></label><p class="hint">الأسئلة تتولد من الآيات اللي تحددها هنا فقط. تقدر تزيد أكثر من سورة.</p><div id="rows"></div>
-<button class="ghost" onclick="addRow()">+ سورة</button></div><button class="primary" onclick="saveMem()">حفظ</button> <button class="ghost" onclick="home()">رجوع</button>`;
+function settings(){const cur=mem();M.innerHTML=`<h2>محفوظي</h2><div class="box"><label>الرواية <select id="rw"><option value="haf" ${riwaya=='haf'?'selected':''}>حفص</option><option value="qal" ${riwaya=='qal'?'selected':''}>قالون</option></select></label><p class="hint">تُولَّد الأسئلة من الآيات التي تحددها هنا فقط. يمكنك إضافة أكثر من سورة.</p><div id="rows"></div>
+<button class="ghost" onclick="addRow()">+ سورة</button></div><button class="primary" onclick="saveMem()">حفظ المحفوظ</button> <button class="ghost" onclick="home()">رجوع</button>`;
  (cur.length?cur:[{s:1,from:1,to:7}]).forEach(r=>addRow(r))}
 function addRow(r){r=r||{s:1,from:1,to:7};const d=document.createElement('div');d.className='row';d.innerHTML=`<select class="rs">${SURA.map((n,i)=>`<option value="${i+1}" ${r.s==i+1?'selected':''}>${n}</option>`).join('')}</select> من <input class="rf" type="number" min="1" value="${r.from}" style="width:60px"> إلى <input class="rt" type="number" min="1" value="${r.to}" style="width:60px"> <button class="ghost" onclick="this.parentNode.remove()">×</button>`;document.getElementById('rows').appendChild(d)}
 async function saveMem(){riwaya=document.getElementById('rw').value;LS.set('anisi_riw',riwaya);const out=[];document.querySelectorAll('.row').forEach(d=>{const s=+d.querySelector('.rs').value,max=texts[riwaya][s].length;let f=Math.max(1,+d.querySelector('.rf').value||1),t=Math.min(max,+d.querySelector('.rt').value||max);if(f<=t)out.push({s,from:f,to:t})});LS.set('anisi_mem',out);await loadExtra();home()}
 function home(){S=null;const nm=memVerses().length,ms=mistakeVerses().length;
  const card=(c,i,t,s,f)=>`<button class="card" onclick="${f}()"><div class="ic ${c}">${i}</div><div><b>${t}</b><span class="s">${s}</span></div><span class="ch">‹</span></button>`;
  M.innerHTML=`<div class="hint">الرواية: ${riwaya=='haf'?'حفص':'قالون'} · المحفوظ: ${nm} آية <a href="#" onclick="settings();return false" style="color:var(--g)">(تعديل)</a></div>
-<h2>مراجعة</h2>${card('c1','↻','أخطائي','تُجمع من تسميعك واختباراتك'+(ms?' ('+ms+')':''),'mistakes')}
-<h2>اختبار من متعدد</h2>
-${card('c2','▦','اختبار اليوم','أسئلة من محفوظك، يختارها التطبيق حسب حاجتك للمراجعة','today')}
-${card('c3','▤','بدايات الصفحات','كما يختبر المعلّم','pagesMode')}
-${card('c3','⇄','المتشابهات','آيات متشابهة تختلط في الحفظ، من قائمة معتمدة','similarMode')}
-${card('c1','⤮','اختبار عشوائي','من كل محفوظك','random')}
-${card('c4','⚙','اختبار مخصص','النوع والصعوبة والموضع','custom')}`}
-(async()=>{try{for(const r of['qal','haf'])texts[r]=await (await fetch({qal:'5-qal.json',haf:'6-haf.json'}[r])).json();await loadExtra();home()}catch(e){M.textContent='تعذر تحميل النصوص: '+e}})();
+<h2>مراجعة</h2>${card('c1','<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>','أخطائي','تُجمع من تسميعك واختباراتك'+(ms?' ('+ms+')':''),'mistakes')}
+<h2>اختبارات الحفظ</h2>
+${card('c2','<svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4M5 4h14v16H5z"/></svg>','اختبار اليوم','أسئلة من محفوظك تركّز على ما يحتاج إلى مراجعة','today')}
+${card('c3','<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM8 7h7"/></svg>','بدايات الصفحات','مواضع أوائل صفحات المصحف','pagesMode')}
+${card('c3','<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></svg>','المتشابهات','آيات متشابهة تختلط في الحفظ، من قائمة معتمدة','similarMode')}
+${card('c1','<svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M4 4l5 5"/></svg>','اختبار عشوائي','من كل محفوظك','random')}
+${card('c4','<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>','اختبار مخصص','النوع والصعوبة والموضع','custom')}`}
+(async()=>{try{for(const r of['qal','haf'])texts[r]=await (await fetch({qal:'5-qal.json',haf:'6-haf.json'}[r])).json();await loadExtra();home()}catch(e){M.textContent='تعذّر تحميل النصوص: '+e}})();
 </script></body></html>
