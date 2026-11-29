@@ -262,7 +262,6 @@ label.f{display:block;margin:12px 0 5px;font-size:14px;color:var(--mut);font-wei
 .lv input{position:absolute;opacity:0;pointer-events:none}
 .lv .rd{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);margin-top:2px;position:relative}
 .lv.on .rd{border-color:var(--g)}.lv.on .rd::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--g)}
-.lv.off{opacity:.55}
 .lv .tag{font-style:normal;font-size:11.5px;background:var(--goldl);color:var(--gold-ink);border-radius:8px;padding:2px 8px;margin-inline-start:6px;font-weight:600}
 .seg{display:flex;background:var(--gl);border-radius:14px;padding:4px;gap:4px}
 .seg button{
@@ -496,8 +495,6 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
   <label class="f">مستوى التصحيح</label>
   <div class="lvl">
    <label class="lv on"><input type="radio" name="lvl" checked><span class="rd"></span><span><b>الحفظ</b><div class="small">يعلّم الكلمات المنسية أو الخاطئة فقط، بحسب الحروف المنطوقة.</div></span></label>
-   <label class="lv off"><input type="radio" name="lvl" disabled><span class="rd"></span><span><b>الحفظ والتشكيل <em class="tag">غير متاح</em></b><div class="small">يحتاج نموذجاً يميّز الحركات. النموذج الحالي ينتج الحروف دون حركات.</div></span></label>
-   <label class="lv off"><input type="radio" name="lvl" disabled><span class="rd"></span><span><b>الكامل مع التجويد <em class="tag">غير متاح</em></b><div class="small">كشف أحكام التجويد غير موثوق بهذا النموذج، فلن نعرض ملاحظات قد تكون خاطئة.</div></span></label>
   </div>
   <label class="sw">
    <span><b>تذكير بالكلمة عند التوقف</b><div class="small">إذا توقفت عن القراءة نحو أربع ثوانٍ تظهر الكلمة التالية باهتة. لا تُحتسب عليك تلميحاً.</div></span>
