@@ -192,6 +192,7 @@ h2{font-size:18px;margin:22px 2px 10px;font-weight:700}
  display:none;align-items:center;gap:10px;background:var(--redl);color:var(--red-ink);
  border-radius:14px;padding:12px 14px;margin:8px 0;font-size:15px;
 }
+.w.hintw{color:var(--mut);opacity:.6;transition:opacity .4s}
 .w.errfocus{outline:2px solid var(--red);outline-offset:2px}
 #errbar b{flex:1}
 #errbar button{
@@ -256,6 +257,13 @@ label.f{display:block;margin:12px 0 5px;font-size:14px;color:var(--mut);font-wei
 .sw input[type="checkbox"]:checked{background:var(--g)}
 .sw input[type="checkbox"]:checked::after{transform:translateX(-18px)}
 .sw input[type="checkbox"]:focus-visible{outline:2px solid var(--gold,#C9A24B);outline-offset:2px}
+.lvl{margin:6px 0 4px}
+.lv{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid var(--border)}
+.lv input{position:absolute;opacity:0;pointer-events:none}
+.lv .rd{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);margin-top:2px;position:relative}
+.lv.on .rd{border-color:var(--g)}.lv.on .rd::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--g)}
+.lv.off{opacity:.55}
+.lv .tag{font-style:normal;font-size:11.5px;background:var(--goldl);color:var(--gold-ink);border-radius:8px;padding:2px 8px;margin-inline-start:6px;font-weight:600}
 .seg{display:flex;background:var(--gl);border-radius:14px;padding:4px;gap:4px}
 .seg button{
  flex:1;border:0;background:none;padding:10px;border-radius:11px;
@@ -473,6 +481,20 @@ select.in{
   </label>
   <button class="btn pale" id="vib-test" style="font-size:15px;margin:10px 0">جرّب الاهتزاز</button>
   <div class="small" id="vib-msg"></div>
+  <label class="f">مستوى التصحيح</label>
+  <div class="lvl">
+   <label class="lv on"><input type="radio" name="lvl" checked><span class="rd"></span><span><b>الحفظ</b><div class="small">يعلّم الكلمات المنسية أو الخاطئة فقط، بحسب الحروف المنطوقة.</div></span></label>
+   <label class="lv off"><input type="radio" name="lvl" disabled><span class="rd"></span><span><b>الحفظ والتشكيل <em class="tag">غير متاح</em></b><div class="small">يحتاج نموذجاً يميّز الحركات. النموذج الحالي ينتج الحروف دون حركات.</div></span></label>
+   <label class="lv off"><input type="radio" name="lvl" disabled><span class="rd"></span><span><b>الكامل مع التجويد <em class="tag">غير متاح</em></b><div class="small">كشف أحكام التجويد غير موثوق بهذا النموذج، فلن نعرض ملاحظات قد تكون خاطئة.</div></span></label>
+  </div>
+  <label class="sw">
+   <span><b>تذكير بالكلمة عند التوقف</b><div class="small">إذا توقفت عن القراءة نحو أربع ثوانٍ تظهر الكلمة التالية باهتة. لا تُحتسب عليك تلميحاً.</div></span>
+   <input type="checkbox" id="s-remind" checked>
+  </label>
+  <label class="sw">
+   <span><b>نغمة النجاح</b><div class="small">نغمة قصيرة في شاشة النتيجة عند إنهاء التلاوة بلا خطأ. تتبع مستوى الصوت وصامت الهاتف.</div></span>
+   <input type="checkbox" id="s-chime" checked>
+  </label>
   <label class="sw">
    <span><b>إخفاء الآيات</b><div class="small">تظهر الكلمة تلقائياً عند قراءتها صحيحة</div></span>
    <input type="checkbox" id="s-hide" checked>

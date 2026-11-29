@@ -49,7 +49,7 @@ class AnisiVadProcessor extends AudioWorkletProcessor {
   let en = 0;
   for (let i = 0; i < x.length; i++) en += x[i] * x[i];
   en = Math.sqrt(en / x.length);
-  if (en > 0.012) { this.voiced = true; this.silent = 0; }
+  if (en > 0.012) { this.voiced = true; this.silent = 0; this.port.postMessage({ type: 'voice' }); }
   else this.silent += x.length / sampleRate;
   if (this.voiced) {
    this.buf.push(x); this.samples += x.length;

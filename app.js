@@ -1,9 +1,10 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
+let lastAct = 0, hintIdx = -1, lastCur = -1;
 let texts = {}, W = [], VS = [], FV = 0, MS = new Set(), cursor = 0, state = [];
 let ctx = null, stream = null, proc = null, workletNode = null, listening = false, wakeLock = null;
 let worker = null, ortFallback = null, sessFallback = null, inferId = 0, modelReady = false, modelLoading = null, flushFallback = null, inferChain = Promise.resolve();
@@ -237,7 +238,7 @@ function cls(i) { return 'w ' + ((state[i] === 'hidden' && !HIDE) ? 'show' : sta
 function render() {
  const box = $('text');
  if (built === W) {
-  W.forEach((w, i) => { const e = SP[i]; e.className = cls(i) + (i === errW ? ' errfocus' : ''); e.textContent = state[i] === 'repeat' ? w.raw + ' ؟' : w.raw; });
+  W.forEach((w, i) => { const e = SP[i]; e.className = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : ''); e.textContent = state[i] === 'repeat' ? w.raw + ' ؟' : w.raw; });
   return;
  }
  parkErr(); built = W; SP = []; box.innerHTML = ''; let card = null;
@@ -335,7 +336,8 @@ async function startMic() {
    workletNode = new AudioWorkletNode(ctx, 'anisi-vad-processor');
    workletNode.port.onmessage = (e) => {
     const m = e.data;
-    if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate));
+    if (m.type === 'voice') lastAct = Date.now();
+    else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate));
     else if (m.type === 'flushed' && flushFallback) { const f = flushFallback; flushFallback = null; f(); }
    };
    src.connect(workletNode);
@@ -358,7 +360,7 @@ async function startMic() {
    const x = e.inputBuffer.getChannelData(0);
    let en = 0; for (let i = 0; i < x.length; i++) en += x[i] * x[i];
    en = Math.sqrt(en / x.length);
-   if (en > 0.012) { voiced = true; silent = 0; } else silent += x.length / rate;
+   if (en > 0.012) { voiced = true; silent = 0; lastAct = Date.now(); } else silent += x.length / rate;
    if (voiced) buf.push(new Float32Array(x));
    const dur = buf.length * 4096 / rate;
    if (voiced && ((silent > 0.7 && dur > 1) || dur > 18)) cut();
@@ -368,7 +370,7 @@ async function startMic() {
   const mute = ctx.createGain(); mute.gain.value = 0;
   proc.connect(mute); mute.connect(ctx.destination);
  }
- listening = true; sessT0 = Date.now();
+ listening = true; sessT0 = Date.now(); lastAct = Date.now(); lastCur = cursor; hintIdx = -1;
  $('start').classList.add('rec'); $('micwrap').classList.add('live');
  setStatus('أستمع… اقرأ.');
  reqWakeLock();
@@ -377,7 +379,7 @@ async function startMic() {
 // fromHandle: called from inside the queue (auto-stop at the end of the range), so it must not wait on the queue.
 async function stopMic(fromHandle) {
  if (!listening) return;
- listening = false;
+ listening = false; clearHint();
  $('start').classList.remove('rec'); $('micwrap').classList.remove('live');
  // flush whatever speech is still buffered so the last words are not lost
  if (workletNode) {
@@ -612,6 +614,7 @@ function summarize() {
  $('sm-words').textContent = rv.slice(0, 8).map(i => W[i].raw).join('  ');
  $('sm-rev').style.display = rv.length ? 'block' : 'none';
  $('summary').classList.add('on'); homeRefresh();
+ if (rv.length === 0 && okC > 0 && $('s-chime').checked) chime();
 }
 $('sm-close').onclick = () => $('summary').classList.remove('on');
 $('sm-rev').onclick = () => {
@@ -1065,3 +1068,28 @@ const setNavH = () => document.documentElement.style.setProperty('--navh', ($('n
 setNavH(); addEventListener('resize', setNavH); addEventListener('orientationchange', setNavH);
 window.__ready = init().catch(e => setStatus('خطأ: ' + (e && e.message || e)));
 homeRefresh();
+
+// ---- word reminder after a pause (never counted as a mistake or a hint) ----
+function clearHint() { if (hintIdx >= 0 && SP[hintIdx]) SP[hintIdx].classList.remove('hintw'); hintIdx = -1; }
+setInterval(() => {
+  if (!listening) return;
+  if (cursor !== lastCur) { lastCur = cursor; lastAct = Date.now(); clearHint(); return; }
+  if (!$('s-remind').checked || !HIDE || hintIdx === cursor) return;
+  if (Date.now() - lastAct > 4000 && state[cursor] === 'hidden' && SP[cursor]) { hintIdx = cursor; SP[cursor].classList.add('hintw'); }
+}, 500);
+$('s-remind').checked = ls('anisi_remind', true);
+$('s-remind').addEventListener('change', () => { setls('anisi_remind', $('s-remind').checked); if (!$('s-remind').checked) clearHint(); });
+// ---- success chime (Web Audio, no file); follows the phone's media volume and silent mode ----
+$('s-chime').checked = ls('anisi_chime', true);
+$('s-chime').addEventListener('change', () => { setls('anisi_chime', $('s-chime').checked); if ($('s-chime').checked) chime(); });
+function chime() {
+  try {
+    const C = new (window.AudioContext || window.webkitAudioContext)(); const t0 = C.currentTime + 0.05;
+    [[659.25, 0], [880, 0.16], [1108.73, 0.32]].forEach(([f, d]) => {
+      const o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.22, t0 + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.7);
+      o.connect(g); g.connect(C.destination); o.start(t0 + d); o.stop(t0 + d + 0.75);
+    });
+    setTimeout(() => { try { C.close(); } catch (e) {} }, 1600);
+  } catch (e) {}
+}
