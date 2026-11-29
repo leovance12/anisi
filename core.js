@@ -77,14 +77,21 @@ export function classify(expWords,hyp,opt={}){const hi=opt.hi??0.86,lo=opt.lo??0
  for(const w of expWords){const c=Math.round(off*hyp.length/total);off+=w.key.length+1;
   const s=bestSim(w.key,hyp,c-win-w.key.length,c+win+w.key.length);
   out.push({score:s,state:s>=hi?'ok':(s>=lo?'repeat':'mark')});}return out;}
-export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.5;const hyp=hypRaw.replace(/ /g,'');
- const exp=[],wid=[];expWords.forEach((w,i)=>{for(const c of w.key){exp.push(c);wid.push(i);}});
- const n=exp.length,m=hyp.length,D=Array.from({length:n+1},()=>new Int32Array(m+1));
- for(let j=0;j<=m;j++)D[0][j]=j;for(let i=1;i<=n;i++){D[i][0]=i;for(let j=1;j<=m;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(exp[i-1]!==hyp[j-1]?1:0));}
- let bi=n,bv=1e9;for(let i=0;i<=n;i++){const v=D[i][m]-i*1e-3;if(v<bv){bv=v;bi=i;}}
- const match=new Uint8Array(n);let i=bi,j=m;
- while(i>0&&j>0){const d=D[i][j];if(d===D[i-1][j-1]+(exp[i-1]!==hyp[j-1]?1:0)){if(exp[i-1]===hyp[j-1])match[i-1]=1;i--;j--;}else if(d===D[i-1][j]+1)i--;else j--;}
+export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.5,hiLong=opt.hiLong??hi,longLen=opt.longLen??6,minHyp=opt.minHyp??0;const hyp=hypRaw.replace(/ /g,'');
+ const exp=[],wid=[],wstart=[];expWords.forEach((w,i)=>{wstart[i]=exp.length;for(const c of w.key){exp.push(c);wid.push(i);}});
+ const n=exp.length,m=hyp.length,B=65536,D=Array.from({length:n+1},()=>new Int32Array(m+1));
+ // cost = edits*65536 - matches: minimal edit distance first, then as many exactly matched letters as possible (so one dropped or added letter cannot shift the alignment of its neighbours)
+ for(let j=1;j<=m;j++)D[0][j]=j*B;for(let i=1;i<=n;i++){D[i][0]=i*B;for(let j=1;j<=m;j++){const eq=exp[i-1]===hyp[j-1];D[i][j]=Math.min(D[i-1][j]+B,D[i][j-1]+B,D[i-1][j-1]+(eq?-1:B));}}
+ let bi=0,bv=1e12;for(let i=0;i<=n;i++){const v=D[i][m];if(v<bv){bv=v;bi=i;}}
+ const match=new Uint8Array(n);let i=bi,j=m,matched=0;
+ while(i>0&&j>0){const d=D[i][j],eq=exp[i-1]===hyp[j-1];
+  if(eq&&d===D[i-1][j-1]-1){match[i-1]=1;matched++;i--;j--;}
+  else if(d===D[i-1][j]+B)i--;else if(d===D[i][j-1]+B)j--;else{i--;j--;}}
  const cnt=expWords.map(()=>0),len=expWords.map(w=>w.key.length);for(let k=0;k<bi;k++)cnt[wid[k]]+=match[k];
- return expWords.map((w,k)=>{const endIdx=wid.lastIndexOf(k);
-  const inSpan=(wid.indexOf(k)<bi);const s=inSpan?cnt[k]/len[k]:0;
-  return {score:s,covered:inSpan&&endIdx<bi+3,state:!inSpan?'pending':(s>=hi?'ok':(s>=lo?'repeat':'mark'))};});}
+ // noise guard: if almost none of what was heard fits the words expected next, the chunk is not a reading of them (breath, echo, a repeat of something already done)
+ const noise=m>0&&matched/m<minHyp;
+ const out=expWords.map((w,k)=>{
+  const inSpan=!noise&&bi>=wstart[k]+Math.max(1,len[k]-1)&&cnt[k]>0;const s=inSpan?cnt[k]/len[k]:0;
+  const need=len[k]>=longLen?hiLong:hi;
+  return {score:s,covered:inSpan,state:!inSpan?'pending':(s>=need?'ok':(s>=lo?'repeat':'mark'))};});
+ out.noise=noise;out.matched=matched;return out;}

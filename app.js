@@ -1,8 +1,9 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.6';
+const APP_VERSION = '1.4.7';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
+const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const VNUM_TAIL = /[\s\u00a0]*[\u0660-\u0669]+\s*$/;
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
@@ -240,16 +241,16 @@ function load() {
  render(); showErr(-1); saveLast(); updRec(); homeRefresh();
 }
 
-let built = -1, SP = [];
+let built = -1, SP = [], PC = [], PT = [];
 function verseOf(i) { let j = 0; for (let k = 0; k < VS.length; k++) if (VS[k] <= i) j = k; return j; }
 function cls(i) { return 'w ' + ((state[i] === 'hidden' && !HIDE) ? 'show' : state[i]); }
 function render() {
  const box = $('text');
  const lastOk = (() => { for (let k = Math.min(cursor, W.length) - 1; k >= 0; k--) { if (state[k] === 'ok') return k; if (state[k] !== 'hidden') break; } return -1; })();
- const upd = (i) => { const e = SP[i]; e.className = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : '') + (i === lastOk ? ' curw' : ''); e.textContent = state[i] === 'repeat' ? W[i].raw + ' ؟' : W[i].raw; };
+ const upd = (i) => { const e = SP[i]; const cn = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : '') + (i === lastOk ? ' curw' : ''); const tx = state[i] === 'repeat' ? W[i].raw + ' ؟' : W[i].raw; if (PC[i] !== cn) { e.className = cn; PC[i] = cn; } if (PT[i] !== tx) { e.textContent = tx; PT[i] = tx; } };
  const cnt = () => { const c = $('r-count'); if (c) c.textContent = '(' + AR_DIG(state.filter(x => x === 'ok').length) + '/' + AR_DIG(W.length) + ')'; };
  if (built === W) { W.forEach((w, i) => upd(i)); cnt(); return; }
- parkErr(); built = W; SP = []; box.innerHTML = ''; let pg = null, para = null;
+ parkErr(); built = W; SP = []; PC = []; PT = []; box.innerHTML = ''; let pg = null, para = null, nv = 0;
  const riw = $('riwaya').value;
  W.forEach((w, i) => {
   const vk = VS.indexOf(i);
@@ -263,7 +264,7 @@ function render() {
     if (riw === 'haf' && p[1] === '1' && +p[0] !== 9 && +p[0] !== 1) {
      const bs = document.createElement('div'); bs.className = 'mbism'; bs.textContent = texts.haf[1][0].replace(VNUM_TAIL, ''); pg.appendChild(bs);
     }
-    para = document.createElement('p'); para.className = 'mtext'; pg.appendChild(para);
+    para = document.createElement('p'); para.className = 'mtext'; pg.appendChild(para); nv = 0;
    }
   }
   const e = document.createElement('span');
@@ -313,7 +314,8 @@ async function handle(wave) {
  const base = cursor;
  const span = W.slice(base, base + WINDOW);
  if (!span.length) return;
- const res = align(span, hyp, { hi: HI, lo: LO });
+ const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP });
+ if (res.noise) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
  let firstRepeat = -1, lastCovered = -1, prob = -1;
  res.forEach((r, k) => {
   if (r.state === 'pending') return;
@@ -323,6 +325,8 @@ async function handle(wave) {
   else if (r.state === 'repeat') { state[i] = 'repeat'; if (prob < 0) prob = i; if (firstRepeat < 0) firstRepeat = k; }
   else { state[i] = 'mark'; if (prob < 0) prob = i; logMiss(i); if ($('vib').checked) buzz(150); }
  });
+
+ if (lastCovered < 0) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
  if (lastCovered >= 0) cursor = base + (firstRepeat >= 0 ? firstRepeat : lastCovered + 1);
  render();
  setStatus(firstRepeat >= 0 ? 'لم أتأكد من بعض الكلمات: أعد قراءتها.' : 'أحسنت. تابع.');
@@ -384,7 +388,7 @@ async function startMic() {
    if (en > 0.012) { voiced = true; silent = 0; lastAct = Date.now(); } else silent += x.length / rate;
    if (voiced) buf.push(new Float32Array(x));
    const dur = buf.length * 4096 / rate;
-   if (voiced && ((silent > 0.7 && dur > 1) || dur > 18)) cut();
+   if (voiced && ((silent > 0.5 && dur > 1) || dur > 18)) cut();
   };
   proc.flushNow = () => { if (voiced && buf.length * 4096 / rate > 0.4) cut(); };
   src.connect(proc);

@@ -1,5 +1,5 @@
 // Pause-based segmentation, same tuning as the tested v1.2 decoder:
-// energy threshold 0.012 per 4096-sample block, cut after 0.7 s of silence (once > 1 s of speech) or at 18 s.
+// energy threshold 0.012 per 4096-sample block, cut after 0.5 s of silence (once > 1 s of speech) or at 18 s.
 // No partial results. A 'flush' message emits whatever speech is buffered (used when the user stops the mic).
 const BLOCK = 4096;
 class AnisiVadProcessor extends AudioWorkletProcessor {
@@ -54,7 +54,7 @@ class AnisiVadProcessor extends AudioWorkletProcessor {
   if (this.voiced) {
    this.buf.push(x); this.samples += x.length;
    const dur = this.samples / sampleRate;
-   if ((this.silent > 0.7 && dur > 1) || dur > 18) this.emit();
+   if ((this.silent > 0.5 && dur > 1) || dur > 18) this.emit();
   }
  }
 }
