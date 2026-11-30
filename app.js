@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.8';
+const APP_VERSION = '1.4.9';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -496,8 +496,9 @@ $('export').onclick = () => {
  a.download = 'verdicts.json'; a.click();
 };
 
+const backupData = () => ({ riwaya: ls('anisi_riw', 'haf'), mem: ls('anisi_mem', []), mistakes: ls('anisi_mistakes', {}), sessions: ls('anisi_sessions', []), stats: ls('anisi_stats', {}), prefs: { dark: ls('anisi_dark', null), fsize: ls('anisi_fsize', null), hide: ls('anisi_hide', null), vib: ls('anisi_vib', null), remind: ls('anisi_remind', null), chime: ls('anisi_chime', null), last: ls('anisi_last', null) } });
 $('bk-exp').onclick = () => {
- const data = { riwaya: ls('anisi_riw', 'haf'), mem: ls('anisi_mem', []), mistakes: ls('anisi_mistakes', {}), sessions: ls('anisi_sessions', []), stats: ls('anisi_stats', {}) };
+ const data = backupData();
  const a = document.createElement('a');
  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
  a.download = 'anisi-backup-' + localDay() + '.json'; a.click();
@@ -513,22 +514,57 @@ function cleanBackup(data) {
  if (data.mistakes && typeof data.mistakes === 'object') { out.mistakes = {}; for (const [k, v] of Object.entries(data.mistakes)) if (isKey(k)) out.mistakes[k] = Math.max(1, cnt(v)); }
  if (Array.isArray(data.sessions)) { const m = {}; for (const x of data.sessions) if (x && isDay(x.d)) m[x.d] = (m[x.d] || 0) + cnt(x.ok); out.sessions = Object.keys(m).sort().slice(-800).map(d => ({ d, ok: m[d] })); }
  if (data.stats && typeof data.stats === 'object') { out.stats = {}; for (const [k, v] of Object.entries(data.stats)) if (isKey(k) && v) out.stats[k] = { ok: cnt(v.ok), bad: cnt(v.bad) }; }
+ if (data.prefs && typeof data.prefs === 'object') {
+  const p = data.prefs, o = {};
+  for (const k of ['dark', 'hide', 'vib', 'remind', 'chime']) if (typeof p[k] === 'boolean') o[k] = p[k];
+  if (Number.isFinite(+p.fsize) && +p.fsize >= 22 && +p.fsize <= 36) o.fsize = Math.round(+p.fsize);
+  if (p.last && typeof p.last === 'object' && ['custom', 'sura', 'thumn', 'rub', 'hizb'].includes(p.last.scope)) o.last = { scope: p.last.scope, unit: String(Math.max(0, Math.floor(+p.last.unit) || 0)), sura: Math.min(114, Math.max(1, Math.floor(+p.last.sura) || 1)), from: Math.max(1, Math.floor(+p.last.from) || 1), to: Math.max(1, Math.floor(+p.last.to) || 1) };
+  out.prefs = o;
+ }
  return out;
 }
-$('bk-imp').onchange = async (e) => {
- const f = e.target.files[0]; if (!f) return;
- try {
-  if (f.size > 5e6) throw new Error('big');
-  const d = cleanBackup(JSON.parse(await f.text()));
+function applyBackup(d) {
   if (d.riwaya) setls('anisi_riw', d.riwaya);
   if (d.mem) setls('anisi_mem', d.mem);
   if (d.mistakes) setls('anisi_mistakes', d.mistakes);
   if (d.sessions) setls('anisi_sessions', d.sessions);
   if (d.stats) setls('anisi_stats', d.stats);
+  if (d.prefs) for (const [k, v] of Object.entries(d.prefs)) setls('anisi_' + k, v);
+}
+$('bk-imp').onchange = async (e) => {
+ const f = e.target.files[0]; if (!f) return;
+ try {
+  if (f.size > 5e6) throw new Error('big');
+  applyBackup(cleanBackup(JSON.parse(await f.text())));
   homeRefresh();
-  $('bk-msg').textContent = 'تمت استعادة البيانات بنجاح.';
+  $('bk-msg').textContent = 'تمت استعادة البيانات بنجاح. أعد فتح التطبيق لتطبيق الإعدادات.';
  } catch (err) { $('bk-msg').textContent = 'ملف غير صالح للاستعادة.'; }
  e.target.value = '';
+};
+
+// text code: works inside the installed app too (no file picker or download needed)
+const CODE_HEAD = 'ANISI1:';
+const toCode = (o) => CODE_HEAD + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const fromCode = (t) => { t = String(t || '').replace(/\s+/g, ''); const i = t.indexOf(CODE_HEAD); if (i < 0) throw new Error('head'); return JSON.parse(decodeURIComponent(escape(atob(t.slice(i + CODE_HEAD.length))))); };
+$('bk-code').onclick = async () => {
+ const code = toCode(backupData()); const box = $('bk-box');
+ box.value = code; box.style.display = 'block'; box.focus(); box.select();
+ let copied = false;
+ try { await navigator.clipboard.writeText(code); copied = true; } catch (e) {}
+ if (!copied) { try { copied = document.execCommand('copy'); } catch (e) {} }
+ $('bk-msg').textContent = copied ? 'تم نسخ الرمز. الصقه في تطبيقك الجديد أو أرسله لنفسك في رسالة.' : 'اضغط مطولاً على الرمز لنسخه ثم الصقه في تطبيقك الجديد.';
+ if (navigator.share) $('bk-share').style.display = 'block';
+};
+$('bk-share').onclick = () => { try { navigator.share({ text: $('bk-box').value }); } catch (e) {} };
+$('bk-paste').onclick = () => { const box = $('bk-box'); box.style.display = 'block'; box.value = ''; box.focus(); $('bk-do').style.display = 'block'; $('bk-msg').textContent = 'الصق الرمز في الخانة ثم اضغط «استعادة».'; };
+$('bk-do').onclick = () => {
+ try {
+  const d = cleanBackup(fromCode($('bk-box').value));
+  if (!Object.keys(d).length) throw new Error('empty');
+  applyBackup(d); homeRefresh();
+  $('bk-msg').textContent = 'تمت استعادة البيانات بنجاح. أعد فتح التطبيق لتطبيق الإعدادات.';
+  $('bk-box').value = ''; $('bk-box').style.display = 'none'; $('bk-do').style.display = 'none';
+ } catch (err) { $('bk-msg').textContent = 'الرمز غير صالح. انسخه كاملاً من التطبيق القديم.'; }
 };
 
 function logMiss(i) {
