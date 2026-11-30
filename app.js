@@ -1,7 +1,7 @@
 import { logprobs, greedy, words, align } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.9';
+const APP_VERSION = '1.4.10';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);

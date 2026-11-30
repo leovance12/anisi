@@ -1,6 +1,6 @@
 // Anisi service worker. Bump VERSION on every release: it renames the shell cache, which makes the
 // browser install this worker as an update and the page shows an "update available" prompt.
-const VERSION = '1.4.9';
+const VERSION = '1.4.10';
 const SHELL = 'anisi-shell-' + VERSION;
 const HEAVY = 'anisi-heavy-1'; // big files whose names never change (model, onnxruntime)
 

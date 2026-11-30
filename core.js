@@ -97,4 +97,7 @@ export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.
  // the last word of a chunk sits next to a pause and its FINAL letter is the one the model most often hears wrong (e.g. ريب heard as ريد): accept exactly that one error, for words of 3+ letters
  const edge=opt.edge??false;let lastK=-1;out.forEach((o,k)=>{if(o.covered)lastK=k;});
  if(edge&&lastK>=0&&out[lastK].state==='repeat'&&len[lastK]>=3&&cnt[lastK]===len[lastK]-1&&!match[wstart[lastK]+len[lastK]-1])out[lastK].state='ok';
+ // a word of 3+ letters that was never heard, with later words heard after it, was skipped (a reciter mixing two similar verses): ask for it again and credit nothing after it, so the app never completes a verse the reciter did not say. Short words (1-2 letters) are often dropped by the model on clean audio, so they stay tolerated.
+ if(!noise){let lastC=-1;out.forEach((o,k)=>{if(o.covered)lastC=k;});
+  for(let k=0;k<lastC;k++){if(!out[k].covered&&len[k]>=3){out[k]={score:0,covered:true,state:'repeat',skipped:true};for(let q=k+1;q<out.length;q++)out[q]={score:0,covered:false,state:'pending'};break;}}}
  out.noise=noise;out.matched=matched;return out;}
