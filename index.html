@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="2-icon-192.png">
 <title>أنيسي — لحفظ القرآن الكريم وتسميعه</title>
 <style>
+@font-face{font-family:'Anisi Quran';src:url('fonts/anisi-quran.woff2') format('woff2');font-display:swap}
 :root{
  --g:#0F5A46;
  --gd:#093428;
@@ -29,6 +30,7 @@
  --input-bg:#FFFFFF;
  --hidden-bg:#E1E7E3;
  --ayah-size:28px;
+ --okc:#3E9B63;
 }
 [data-theme="dark"]{
  --g:#2BA37E;
@@ -179,7 +181,7 @@ h2{font-size:18px;margin:22px 2px 10px;font-weight:700}
 .vc{
  background:var(--card);border:1px solid var(--border);border-radius:18px;
  padding:14px 16px;margin:10px 0;
- font-family:'Amiri','Noto Naskh Arabic',serif;
+ font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;
  font-size:var(--ayah-size);line-height:2.25;position:relative;
 }
 .vc .vn{
@@ -235,7 +237,7 @@ h2{font-size:18px;margin:22px 2px 10px;font-weight:700}
 #r-change{white-space:nowrap;flex:none}
 .w{margin:0;padding:0 .08em;border-radius:8px;cursor:pointer}
 .w.hidden{background:transparent;color:transparent;border-bottom:2px dotted var(--mut);border-radius:2px;opacity:.75}
-.w.ok{color:var(--ink);border-bottom:3px solid #3E9B63;padding-bottom:1px}
+.w.ok{color:var(--ink);border-bottom:3px solid var(--okc);padding-bottom:1px}
 .w.show{color:inherit}
 .w.curw{background:var(--goldl);color:var(--gold-ink);box-shadow:0 0 0 2px var(--gold) inset;padding:0 .3em;border-radius:12px}
 .micwrap{padding:8px 0 6px;text-align:initial}
@@ -246,8 +248,6 @@ h2{font-size:18px;margin:22px 2px 10px;font-weight:700}
 #start.rec svg{display:none}#start.rec .sq{display:block}
 #start.rec{background:#D23B3B;box-shadow:0 0 0 6px rgba(210,59,59,.18)}
 .rbar .st{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.5}
-.rbar .st u{width:9px;height:9px;border-radius:50%;background:var(--mut);opacity:.5;flex:none}
-.live .rbar .st u{background:#D23B3B;opacity:1}
 #status{color:var(--ink);font-size:13.5px;min-height:0;margin:0;padding:0}
 .rbar .st small{font-weight:500;color:var(--mut);font-size:13px}
 .rbar .ib{width:38px;height:38px;border:0;background:transparent;border-radius:12px;display:grid;place-items:center;color:var(--ink);flex:none;cursor:pointer;padding:0}
@@ -290,13 +290,13 @@ label.f{display:block;margin:12px 0 5px;font-size:14px;color:var(--mut);font-wei
 .sw input[type="checkbox"]:checked{background:var(--g)}
 .sw input[type="checkbox"]:checked::after{transform:translateX(-18px)}
 .sw input[type="checkbox"]:focus-visible{outline:2px solid var(--gold,#C9A24B);outline-offset:2px}
-.fs-prev{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:var(--ayah-size);line-height:2.1;text-align:center;background:var(--gl);border-radius:14px;padding:10px 12px;margin:8px 0 2px;color:var(--ink);min-height:2.1em}
+.fs-prev{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:var(--ayah-size);line-height:2.1;text-align:center;background:var(--gl);border-radius:14px;padding:10px 12px;margin:8px 0 2px;color:var(--ink);min-height:2.1em}
 .sbanner{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 12px;padding:10px 12px;border-radius:16px;background:linear-gradient(145deg,#156D56,#083024);box-shadow:0 0 0 1.5px #D9B860,inset 0 0 0 4px #0B3D30,inset 0 0 0 5.5px rgba(217,184,96,.7)}
-.sbanner .sb-t{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:25px;color:#F6E3A8;line-height:1.7;white-space:nowrap}
+.sbanner .sb-t{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:25px;color:#F6E3A8;line-height:1.7;white-space:nowrap}
 .sb-o{width:56px;height:36px;flex:none}.sb-o .sb-l{stroke:#D9B860;stroke-width:1.6;fill:none;stroke-linecap:round}.sb-o .sb-s{fill:#F2D68A;stroke:none}.sb-o .sb-d{fill:#0B3D30}
 .mpage{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px 14px 18px;margin:10px 0}
-.mbism{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:calc(var(--ayah-size) + 2px);text-align:center;line-height:2.1;color:var(--ink);margin:0 0 6px}
-.mtext{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:var(--ayah-size);line-height:2.35;text-align:justify;text-justify:inter-word;color:var(--ink);margin:0}
+.mbism{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:calc(var(--ayah-size) + 2px);text-align:center;line-height:2.1;color:var(--ink);margin:0 0 6px}
+.mtext{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:var(--ayah-size);line-height:2.35;text-align:justify;text-justify:inter-word;color:var(--ink);margin:0}
 .vm{display:inline-grid;place-items:center;min-width:1.55em;height:1.55em;padding:0 .12em;border-radius:50%;font-family:system-ui,sans-serif;font-size:.5em;font-weight:700;color:var(--gold-ink);background:radial-gradient(circle,var(--card) 58%,transparent 60%);box-shadow:inset 0 0 0 1.5px var(--gold),0 0 0 1.5px var(--card),0 0 0 2.5px var(--gold);margin:0 .5em;vertical-align:middle;line-height:1}
 .lvl{margin:6px 0 4px}
 .lv{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid var(--border)}
@@ -321,16 +321,67 @@ label.f{display:block;margin:12px 0 5px;font-size:14px;color:var(--mut);font-wei
  background:var(--goldl);color:var(--gold-ink);border-radius:14px;
  padding:12px 14px;font-size:13px;line-height:1.7;margin:12px 0;
 }
-#verdict{
- display:none;position:fixed;bottom:0;left:0;right:0;background:var(--card);
- border-top:2px solid var(--g);padding:14px;text-align:center;z-index:30;
-}
-#verdict button{
- margin:4px;padding:10px 14px;border-radius:10px;border:1px solid var(--g);
- background:var(--card);cursor:pointer;font-weight:600;
-}
-#verdict .primary{background:#0F5A46;color:#fff}
-#verdict .rec{background:var(--red);border-color:var(--red);color:#fff}
+/* ---- recitation feedback (v1.5) ---- */
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font-size:12.5px;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:18px;height:10px;border-radius:3px;font-style:normal}
+.legend .lg-ok{border-bottom:3px solid var(--okc);height:6px;border-radius:0}
+.legend .lg-rev{background:var(--goldl);box-shadow:inset 0 -2px 0 var(--gold)}
+.legend .lg-bad{background:var(--redl);box-shadow:inset 0 -2px 0 var(--red)}
+.legend .lg-ltr{width:auto;height:auto;font-family:'Anisi Quran','Amiri',serif;font-size:16px;line-height:1;color:var(--red);text-decoration:underline wavy var(--red);text-underline-offset:4px}
+.w.repeat{background:var(--goldl);color:var(--gold-ink);box-shadow:inset 0 -2px 0 var(--gold);border-radius:8px;padding:0 .12em}
+.w.mark{background:var(--redl);color:var(--red-ink);box-shadow:inset 0 -3px 0 var(--red);border-bottom:0;border-radius:8px;padding:0 .12em}
+.w .lx,.ws-word .lx,.ew .lx{font-style:normal;color:var(--red);text-decoration:underline wavy var(--red);text-decoration-thickness:1.5px;text-underline-offset:.32em}
+.w.errfocus{outline:2px solid var(--red);outline-offset:3px;animation:pulse 1.6s ease-out 2}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,38,30,.45)}100%{box-shadow:0 0 0 12px rgba(179,38,30,0)}}
+#errbar{flex-wrap:wrap;gap:6px 10px;padding:10px 12px;box-shadow:0 6px 18px rgba(0,0,0,.12);border:1px solid rgba(179,38,30,.18)}
+#errbar .ek{font-size:12px;font-weight:700;background:var(--red);color:#fff;border-radius:8px;padding:2px 8px}
+#errbar b{flex:1 1 140px;font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:19px;font-weight:400;line-height:1.6}
+#errbar button.ghost{background:transparent;color:var(--red-ink);border:1px solid currentColor}
+.rbar{position:relative;overflow:hidden;padding-top:11px}
+.rprog{position:absolute;top:0;inset-inline:0;height:4px;background:var(--border)}
+.rprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#3E9B63);transition:width .4s ease;margin-inline-start:0}
+.meter{display:inline-flex;align-items:center;gap:2px;height:16px;flex:none}
+.meter i{width:3px;height:4px;border-radius:2px;background:var(--mut);opacity:.45;transition:height .12s ease}
+.live .meter i{background:#D23B3B;opacity:1}
+.live .meter i:nth-child(1){height:calc(4px + var(--lv,0) * 6px)}
+.live .meter i:nth-child(2){height:calc(4px + var(--lv,0) * 12px)}
+.live .meter i:nth-child(3){height:calc(4px + var(--lv,0) * 9px)}
+.live .meter i:nth-child(4){height:calc(4px + var(--lv,0) * 5px)}
+.rbar .st .rc{font-weight:700;color:var(--g);background:var(--gl);border-radius:8px;padding:0 7px;font-size:12px}
+.pill{font-size:12.5px;font-weight:700;border-radius:20px;padding:4px 11px;white-space:nowrap}
+.p-ok{background:var(--gl);color:var(--g)}.p-rev{background:var(--goldl);color:var(--gold-ink)}
+.p-bad{background:var(--redl);color:var(--red-ink)}.p-wait{background:var(--hidden-bg);color:var(--mut)}
+.wsheet{padding-top:16px}
+.wsheet::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:var(--border);margin:0 auto 12px}
+.ws-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ws-word{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:46px;line-height:1.9;text-align:center;margin:10px 0 4px;color:var(--ink)}
+.ws-word.veiled{color:var(--mut);letter-spacing:.2em}
+.ws-desc{text-align:center;color:var(--mut);font-size:14.5px;line-height:1.7;margin:0 8px}
+.ws-cmp{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px;text-align:center;margin:14px 0 4px}
+.ws-cmp span{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.ws-cmp b{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:24px;font-weight:400;letter-spacing:.06em}
+.ws-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.ws-acts .btn{font-size:15.5px;padding:13px 8px}
+.ws-acts #ws-close{grid-column:1/-1}
+.ws-foot{margin-top:12px;text-align:center}
+.report{max-height:92vh;text-align:center}
+.report h1{margin-top:6px}
+.ring{--p:0;--rc:var(--g);width:132px;height:132px;border-radius:50%;margin:4px auto 6px;display:grid;place-items:center;background:conic-gradient(var(--rc) calc(var(--p) * 1%),var(--border) 0)}
+.ring.r-hi{--rc:#2E8B57}.ring.r-mid{--rc:var(--gold)}.ring.r-lo{--rc:var(--red)}
+.ring>div{width:106px;height:106px;border-radius:50%;background:var(--bg);display:grid;place-content:center;text-align:center}
+.ring b{font-size:30px;color:var(--ink);line-height:1.1}
+.ring span{font-size:11.5px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 4px}
+.kpis div{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 4px}
+.kpis b{display:block;font-size:17px;color:var(--g)}
+.kpis span{font-size:11.5px;color:var(--mut)}
+.erow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:8px 12px;margin:6px 0;cursor:pointer;text-align:right}
+.erow .ew{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:24px;line-height:1.7}
+.erow .em{display:flex;flex-direction:column;align-items:flex-end;text-align:left}
+.erow .em b{font-size:13px;color:var(--red-ink)}
+.erow .em small{font-size:12px;color:var(--mut)}
+.wday span b{font-size:13px}
 .small{font-size:12.5px;color:var(--mut);line-height:1.6}
 .fi{width:18px;height:18px;stroke:var(--gold);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;margin-left:6px}
 .fld{display:flex;align-items:center;gap:8px;background:var(--input-bg);border:1px solid var(--border);border-radius:12px;padding:0 10px}
@@ -348,14 +399,14 @@ select.in{
  background:var(--input-bg) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7a74' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>") no-repeat 14px center;
  padding-left:38px;
 }
-.ay{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:26px;line-height:2.1}
+.ay{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:26px;line-height:2.1}
 .back{border:0;background:none;color:var(--g);font-size:15px;font-weight:700;padding:6px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
 .brand img{width:46px;height:46px;border-radius:13px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .brand b{font-size:21px;color:var(--g)}
-.qbox{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:28px;line-height:2.2;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin:12px 0}
-.ansbox{background:var(--gl);border-radius:14px;padding:14px;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:25px;line-height:2.1;margin:10px 0}
-.mc-opt{display:block;width:100%;text-align:right;background:var(--card);border:2px solid var(--border);border-radius:14px;padding:13px;margin:8px 0;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:23px;line-height:1.9;cursor:pointer}
+.qbox{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:28px;line-height:2.2;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin:12px 0}
+.ansbox{background:var(--gl);border-radius:14px;padding:14px;font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:25px;line-height:2.1;margin:10px 0}
+.mc-opt{display:block;width:100%;text-align:right;background:var(--card);border:2px solid var(--border);border-radius:14px;padding:13px;margin:8px 0;font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:23px;line-height:1.9;cursor:pointer}
 .mc-opt.right{border-color:var(--g);background:var(--gl)}
 .mc-opt.wrong{border-color:var(--red);background:var(--redl)}
 .t-row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
@@ -376,9 +427,9 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
 .phr-rabt b{display:block;font-size:12px;margin-bottom:2px}
 .phr-card{margin:8px 0}
 .mut-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px;margin:12px 0}
-.mut-src{margin-top:12px;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:23px;line-height:2;color:var(--g);padding-bottom:10px;border-bottom:1px solid var(--border)}
+.mut-src{margin-top:12px;font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:23px;line-height:2;color:var(--g);padding-bottom:10px;border-bottom:1px solid var(--border)}
 .mut-tag{font-family:system-ui;font-size:12px;font-weight:700;color:var(--gold-ink);background:var(--goldl);padding:2px 8px;border-radius:8px;display:inline-block;margin-bottom:4px}
-.mut-match{padding:10px 0 2px;font-family:'Amiri','Noto Naskh Arabic',serif;font-size:21px;line-height:1.95;border-bottom:1px dashed var(--border)}
+.mut-match{padding:10px 0 2px;font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:21px;line-height:1.95;border-bottom:1px dashed var(--border)}
 .mut-match:last-child{border-bottom:0}
 #upd{position:fixed;inset-inline:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--gd,#093428);color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #upd.on{display:flex}
@@ -456,14 +507,16 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
   <div><b id="r-title" style="font-size:19px"></b><div class="sub" id="r-sub"></div></div>
   <button class="chip" id="r-change">تغيير النطاق</button>
  </div>
+ <div class="legend" aria-hidden="true"><span><i class="lg-ok"></i>صحيحة</span><span><i class="lg-rev"></i>أعدها</span><span><i class="lg-bad"></i>للمراجعة</span><span><i class="lg-ltr">ب</i>حرف لم يُسمع</span></div>
  <div id="text"></div>
  <div class="note"><b>نسخة تجريبية.</b> التصحيح بالحروف فقط: لا يتحقق من الحركات ولا المدود ولا الفرق بين قالون وحفص. الصوت يبقى في هاتفك ولا يُحفظ. «راجع هذه الكلمة» تنبيه للمراجعة وليس حكماً بالخطأ.</div>
  <div class="micwrap" id="micwrap">
-  <div id="errbar"><b id="err-t"></b><button id="err-b">أعد الآية</button></div>
+  <div id="errbar" role="alert"><span class="ek" id="err-k"></span><b id="err-t"></b><button class="ghost" id="err-d">التفاصيل</button><button id="err-b">أعد الآية</button></div>
   <div class="rmenu" id="rmenu"><button id="r-menu-range">تغيير النطاق</button><button id="skip">تخطَّ كلمة</button><button id="r-menu-set">إعدادات التسميع</button></div>
   <div class="rbar">
+   <div class="rprog" aria-hidden="true"><i id="r-prog"></i></div>
    <button id="start" disabled aria-label="ابدأ التسميع"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><i class="sq"></i></button>
-   <div class="st"><u></u><span id="status">جارٍ تحميل النموذج…</span><small id="r-count"></small></div>
+   <div class="st"><span class="meter" id="r-lvl" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="status" aria-live="polite">جارٍ تحميل النموذج…</span><small class="rc" id="r-count"></small></div>
    <button class="ib" id="reset" aria-label="إعادة من البداية"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></button>
    <button class="ib" id="r-eye" aria-label="إظهار أو إخفاء النص" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg></button>
    <button class="ib" id="r-gear" aria-label="خيارات التسميع"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18" r="1.6"/></svg></button>
@@ -583,7 +636,7 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
   <b>مجاني لوجه الله</b>
   <div class="small">بلا إعلانات ولا اشتراكات. التسجيل يُعالج في جهازك ولا يُرسل لأي خادم.</div>
  </div>
- <div class="small" style="line-height:1.7;margin-top:10px" dir="ltr">Quran text: King Fahd Glorious Quran Printing Complex (KFGQPC), Qalun v10 and Hafs v18, shown unmodified, used for a free non-commercial test. Recognition model: Abdou/quran-asr-small (MIT). Runtime: ONNX Runtime (MIT). Hizb/rub/thumn boundaries: quran-center/quran-meta (MIT).</div>
+ <div class="small" style="line-height:1.7;margin-top:10px" dir="ltr">Quran text: King Fahd Glorious Quran Printing Complex (KFGQPC), Qalun v10 and Hafs v18, shown unmodified, used for a free non-commercial test. Recognition model: Abdou/quran-asr-small (MIT). Runtime: ONNX Runtime (MIT). Hizb/rub/thumn boundaries: quran-center/quran-meta (MIT). Quran font: subset of Scheherazade New, SIL Global (OFL 1.1).</div>
 </section>
 
 <!-- شريط التنقل السفلي الموحد (5 تبويبات) -->
@@ -622,26 +675,40 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
 </div></div>
 
 <!-- نافذة ملخص الجلسة -->
-<div class="modal" id="summary"><div class="sheet mid" style="text-align:center">
- <div class="big">✓</div>
- <h1>أحسنت</h1>
+<div class="modal" id="summary"><div class="sheet mid report">
+ <div class="ring" id="sm-ring"><div><b id="sm-acc"></b><span>دقة القراءة</span></div></div>
+ <h1 id="sm-h">أحسنت</h1>
  <div class="sub" id="sm-sub"></div>
- <table class="sum" style="width:100%;margin:12px 0">
-  <tr><td>كلمات صحيحة</td><td id="sm-ok"></td></tr>
-  <tr><td>كلمات تحتاج مراجعة</td><td id="sm-rv"></td></tr>
-  <tr><td>المدة</td><td id="sm-t"></td></tr>
- </table>
- <div id="sm-words" class="ay" style="font-size:22px"></div>
- <button class="btn green" id="sm-rev" style="margin:10px 0">راجع هذه الكلمات</button>
+ <div class="kpis">
+  <div><b id="sm-ok"></b><span>كلمات صحيحة</span></div>
+  <div><b id="sm-fx"></b><span>صُحّحت بالإعادة</span></div>
+  <div><b id="sm-rv"></b><span>للمراجعة</span></div>
+  <div><b id="sm-t"></b><span>المدة</span></div>
+ </div>
+ <h2 id="sm-lh" style="text-align:right;margin:16px 2px 6px">كلمات تحتاج مراجعة</h2>
+ <div id="sm-list"></div>
+ <button class="btn green" id="sm-rev" style="margin:12px 0 8px">أعد الآيات المعلّمة</button>
  <button class="btn pale" id="sm-close">إغلاق</button>
 </div></div>
 
-<div id="verdict">
- <div id="vword" style="font-size:24px;margin-bottom:8px"></div>
- <button class="primary" data-v="right">حكم المقرئ: القراءة صحيحة</button>
- <button class="rec" data-v="wrong">حكم المقرئ: خاطئة</button>
- <button data-v="close">إغلاق</button>
-</div>
+<!-- نافذة تفاصيل الكلمة -->
+<div class="modal" id="wsheet"><div class="sheet wsheet" role="dialog" aria-labelledby="ws-word">
+ <div class="ws-top"><span class="small" id="ws-ref"></span><span class="pill" id="ws-pill"></span></div>
+ <div class="ws-word" id="ws-word"></div>
+ <div class="ws-desc" id="ws-desc"></div>
+ <div class="ws-cmp" id="ws-cmp">
+  <span>ما سمعه التطبيق</span><b id="ws-heard"></b>
+ </div>
+ <div class="small" id="ws-tries" style="text-align:center;margin-top:6px"></div>
+ <div class="ws-acts">
+  <button class="btn green" id="ws-retry">أعد الآية</button>
+  <button class="btn pale" id="ws-accept">قرأتها صحيحة</button>
+  <button class="btn gold" id="ws-reveal">اكشف الكلمة</button>
+  <button class="btn bad" id="ws-flag">علّمها للمراجعة</button>
+  <button class="btn pale" id="ws-close">إغلاق</button>
+ </div>
+ <div class="small ws-foot">التصحيح آلي بالحروف ويقع فيه الخطأ أحياناً. إن كنت متأكداً من قراءتك فاضغط «قرأتها صحيحة»، فيُحفظ ذلك لتحسين التطبيق.</div>
+</div></div>
 
 <script type="module" src="app.js"></script>
 </body>

@@ -1,13 +1,13 @@
 // Anisi service worker. Bump VERSION on every release: it renames the shell cache, which makes the
 // browser install this worker as an update and the page shows an "update available" prompt.
-const VERSION = '1.4.10';
+const VERSION = '1.5.0';
 const SHELL = 'anisi-shell-' + VERSION;
 const HEAVY = 'anisi-heavy-1'; // big files whose names never change (model, onnxruntime)
 
 const SHELL_ASSETS = [
  './', './index.html', './app.js', './core.js', './model-loader.js', './asr-worker.js', './audio-worklet.js',
  './manifest.webmanifest', './1-icon-512.png', './2-icon-192.png', './3-favicon-48.png', './4-banner.jpg',
- './5-qal.json', './6-haf.json', './scopes_qal.json', './pages_qal.json', './mutx_qal.json', './mutx_haf.json', './mutx_cl.json', './tests.html'
+ './5-qal.json', './6-haf.json', './scopes_qal.json', './pages_qal.json', './mutx_qal.json', './mutx_haf.json', './mutx_cl.json', './tests.html', './fonts/anisi-quran.woff2'
 ];
 const HEAVY_ASSETS = [
  './7-model.part00', './8-model.part01', './9-ort-wasm-simd-threaded.mjs', './10-ort-wasm-simd-threaded.wasm', './11-ort.wasm.min.mjs'
@@ -89,6 +89,6 @@ self.addEventListener('fetch', (event) => {
  if (heavyNames.has(name)) event.respondWith(cacheFirst(req, HEAVY));
  else if (req.mode === 'navigate') event.respondWith(networkFirst(req, true));
  else if (/^mutx_/.test(name)) event.respondWith(networkFirst(req, false));
- else if (/\.json$/.test(name) || /\.(png|jpg|jpeg|webp)$/.test(name)) event.respondWith(staleWhileRevalidate(req));
+ else if (/\.json$/.test(name) || /\.(png|jpg|jpeg|webp|woff2)$/.test(name)) event.respondWith(staleWhileRevalidate(req));
  else event.respondWith(networkFirst(req, false));
 });

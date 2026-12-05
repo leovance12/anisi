@@ -1,17 +1,18 @@
-import { logprobs, greedy, words, align } from './core.js';
+import { logprobs, greedy, words, align, letterParts } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.10';
+const APP_VERSION = '1.5.0';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
-const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
+const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5, CTX_WORDS = 8; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const VNUM_TAIL = /[\s\u00a0]*[\u0660-\u0669]+\s*$/;
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
-let texts = {}, W = [], VS = [], FV = 0, MS = new Set(), cursor = 0, state = [];
+let texts = {}, W = [], WD = [], FLAGS = [], VS = [], FV = 0, MS = new Set(), cursor = 0, state = [];
 let ctx = null, stream = null, proc = null, workletNode = null, listening = false, wakeLock = null;
 let worker = null, ortFallback = null, sessFallback = null, inferId = 0, modelReady = false, modelLoading = null, flushFallback = null, inferChain = Promise.resolve();
 const pendingInfer = new Map();
+const DEBUG = /[?&]debug\b/.test(location.search);
 
 const NAMES = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
 NAMES.forEach((n, i) => {
@@ -62,6 +63,18 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 function ls(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function setls(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+// Verse numbering differs between the riwayat (Qalun 6214 verses, Hafs 6236), so per-verse records carry the riwaya: "haf|2:5".
+const vkey = (r, k) => r + '|' + k;
+const splitVkey = (k) => { const i = k.indexOf('|'); return i < 0 ? [null, k] : [k.slice(0, i), k.slice(i + 1)]; };
+function prefixKeys(o, r) { const out = {}; for (const [k, v] of Object.entries(o || {})) { const [kr, kk] = splitVkey(k); const nk = vkey(kr || r, kk); if (v && typeof v === 'object') out[nk] = { ok: (out[nk]?.ok || 0) + (v.ok || 0), bad: (out[nk]?.bad || 0) + (v.bad || 0) }; else out[nk] = (out[nk] || 0) + v; } return out; }
+(function migrateKeys() {
+ // v1.4 and older stored "2:5" without the riwaya: those records belong to the riwaya the user had chosen
+ const r = ls('anisi_riw', 'haf') === 'qal' ? 'qal' : 'haf';
+ for (const name of ['anisi_mistakes', 'anisi_stats']) {
+  const o = ls(name, {});
+  if (Object.keys(o).some(k => k.indexOf('|') < 0)) setls(name, prefixKeys(o, r));
+ }
+})();
 
 function applyTheme(dark) {
  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
@@ -237,7 +250,7 @@ function load() {
   FV = f;
   ay.slice(f, t).forEach((a, q) => { VK.push(s + ':' + (f + 1 + q)); VS.push(W.length); W.push(...words(a)); });
  }
- state = W.map(() => 'hidden'); cursor = 0; logged = 0;
+ state = W.map(() => 'hidden'); WD = W.map(() => null); FLAGS = W.map(() => 0); cursor = 0; logged = 0;
  render(); showErr(-1); saveLast(); updRec(); homeRefresh();
 }
 
@@ -247,8 +260,8 @@ function cls(i) { return 'w ' + ((state[i] === 'hidden' && !HIDE) ? 'show' : sta
 function render() {
  const box = $('text');
  const lastOk = (() => { for (let k = Math.min(cursor, W.length) - 1; k >= 0; k--) { if (state[k] === 'ok') return k; if (state[k] !== 'hidden') break; } return -1; })();
- const upd = (i) => { const e = SP[i]; const cn = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : '') + (i === lastOk ? ' curw' : ''); const tx = state[i] === 'repeat' ? W[i].raw + ' ؟' : W[i].raw; if (PC[i] !== cn) { e.className = cn; PC[i] = cn; } if (PT[i] !== tx) { e.textContent = tx; PT[i] = tx; } };
- const cnt = () => { const c = $('r-count'); if (c) c.textContent = '(' + AR_DIG(state.filter(x => x === 'ok').length) + '/' + AR_DIG(W.length) + ')'; };
+ const upd = (i) => { const e = SP[i]; const cn = cls(i) + (i === errW ? ' errfocus' : '') + (i === hintIdx ? ' hintw' : '') + (i === lastOk ? ' curw' : ''); const d = WD[i], diff = (state[i] === 'repeat' || state[i] === 'mark') && d && d.hits && d.hits.length; const tx = diff ? 'd' + d.hits.join('') : 't'; if (PC[i] !== cn) { e.className = cn; PC[i] = cn; } if (PT[i] !== tx) { paintWord(e, W[i].raw, diff ? d.hits : null); PT[i] = tx; } };
+ const cnt = () => { const okN = state.filter(x => x === 'ok').length, c = $('r-count'); if (c) c.textContent = AR_DIG(okN) + '/' + AR_DIG(W.length); const pf = $('r-prog'); if (pf) pf.style.width = (W.length ? okN * 100 / W.length : 0) + '%'; };
  if (built === W) { W.forEach((w, i) => upd(i)); cnt(); return; }
  parkErr(); built = W; SP = []; PC = []; PT = []; box.innerHTML = ''; let pg = null, para = null, nv = 0;
  const riw = $('riwaya').value;
@@ -269,8 +282,8 @@ function render() {
   }
   const e = document.createElement('span');
   e.className = cls(i);
-  e.textContent = state[i] === 'repeat' ? w.raw + ' ؟' : w.raw;
-  e.onclick = () => openVerdict(i);
+  e.textContent = w.raw;
+  e.onclick = () => openWord(i);
   SP.push(e); para.appendChild(e); para.appendChild(document.createTextNode(' '));
   // verse medallion after the verse's last word
   if (i + 1 === W.length || VS.indexOf(i + 1) >= 0) {
@@ -283,12 +296,33 @@ function render() {
 function scrollCur(i) { const e = SP[Math.min(i == null ? cursor : i, SP.length - 1)]; if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 let errHome = null;
 function parkErr() { const b = $('errbar'); if (!errHome) errHome = { p: b.parentNode, n: b.nextSibling };  }
-// The message sits right under the verse where the reciter failed, and that exact word is revealed and outlined in place.
+// Draws a word, and when some of its letters were not heard, marks exactly those letters.
+function paintWord(el, raw, hits) {
+ el.textContent = '';
+ if (!hits) { el.textContent = raw; return; }
+ let run = '', runMiss = null;
+ const flush = () => { if (!run) return; if (runMiss) { const m = document.createElement('i'); m.className = 'lx'; m.textContent = run; el.appendChild(m); } else el.appendChild(document.createTextNode(run)); run = ''; };
+ for (const p of letterParts(raw)) { const miss = p.k >= 0 && !hits[p.k]; if (miss !== runMiss) { flush(); runMiss = miss; } run += p.t; }
+ flush();
+}
+const KIND = {
+ skipped: { t: 'كلمة متروكة', d: 'لم تُسمع هذه الكلمة، وسُمع ما بعدها. ربما انتقلت إلى موضع مشابه.' },
+ 'skipped-user': { t: 'تخطيتها', d: 'تخطيت هذه الكلمة يدوياً، فسُجّلت للمراجعة.' },
+ revealed: { t: 'كشفتها', d: 'كشفت هذه الكلمة قبل قراءتها، فسُجّلت للمراجعة.' },
+ wrong: { t: 'حروف مختلفة', d: 'سُمعت الكلمة بحروف تختلف عن المكتوب. الحروف المعلّمة لم تُسمع كما هي.' },
+ unclear: { t: 'غير واضحة', d: 'لم تتضح الكلمة في التسجيل. أعدها بصوت أوضح.' },
+ ok: { t: 'صحيحة', d: 'طابقت حروفها المكتوب.' }
+};
+const kindOf = (i) => state[i] === 'ok' ? 'ok' : (WD[i] && WD[i].kind) || (state[i] === 'mark' || state[i] === 'repeat' ? 'unclear' : null);
+const verseRef = (i) => { const [s0, a0] = VK[verseOf(i)].split(':'); return 'سورة ' + NAMES[+s0 - 1] + ' · الآية ' + AR_DIG(a0); };
+// The message sits in the bar under the page, and the exact word is outlined in place.
 function showErr(p) {
  errW = p; const b = $('errbar'); parkErr();
  document.querySelectorAll('.w.errfocus').forEach(e => e.classList.remove('errfocus'));
  if (p < 0 || !W[p]) { b.style.display = 'none'; return; }
- $('err-t').textContent = 'كلمة «' + W[p].raw + '» تحتاج مراجعة. أعد الآية.';
+ const k = kindOf(p), d = WD[p];
+ $('err-k').textContent = KIND[k] ? KIND[k].t : 'تحتاج مراجعة';
+ $('err-t').textContent = '«' + W[p].raw + '»' + (d && d.heard && k === 'wrong' ? ' — سُمعت: ' + d.heard : '');
  b.style.display = 'flex';
  const sp = SP[p];
  if (sp) { sp.classList.add('errfocus'); }
@@ -311,30 +345,46 @@ async function handle(wave) {
   if (!modelReady) ensureModel().catch(() => {});
   return;
  }
+ applyHyp(hyp);
+}
+// Judges one transcript against the words at the cursor. Separate from inference so it can be exercised with ?debug.
+function applyHyp(hyp) {
  const base = cursor;
- const span = W.slice(base, base + WINDOW);
- if (!span.length) return;
- const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: true });
+ // the words just before the cursor are context: re-reading them (common when resuming) costs nothing and is not judged again
+ const c0 = Math.max(0, base - CTX_WORDS), ctxN = base - c0;
+ const span = W.slice(c0, base + WINDOW);
+ if (span.length === ctxN) return;
+ const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: true, ctx: ctxN });
  if (res.noise) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
+ if (res.ctxOnly) { setStatus('سمعتك تعيد ما قرأت. تابع من حيث توقفت.'); return; }
  let firstRepeat = -1, lastCovered = -1, prob = -1;
  res.forEach((r, k) => {
   if (r.state === 'pending') return;
   lastCovered = k;
   const i = base + k;
+  WD[i] = { kind: r.skipped ? 'skipped' : r.kind, heard: r.heard, hits: r.hits, edge: !!r.edge };
   if (r.state === 'ok') state[i] = 'ok';
-  else if (r.state === 'repeat') { state[i] = 'repeat'; if (prob < 0) prob = i; if (firstRepeat < 0) firstRepeat = k; }
-  else { state[i] = 'mark'; if (prob < 0) prob = i; logMiss(i); if ($('vib').checked) buzz(150); }
+  else {
+   FLAGS[i]++;
+   if (prob < 0) prob = i;
+   if (r.state === 'repeat') { state[i] = 'repeat'; if (firstRepeat < 0) firstRepeat = k; }
+   else { state[i] = 'mark'; logMiss(i); }
+   if (FLAGS[i] >= 2) logMiss(i); // stumbled on the same word twice: keep the verse for review
+  }
  });
 
  if (lastCovered < 0) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
- if (lastCovered >= 0) cursor = base + (firstRepeat >= 0 ? firstRepeat : lastCovered + 1);
+ cursor = base + (firstRepeat >= 0 ? firstRepeat : lastCovered + 1);
  render();
- setStatus(firstRepeat >= 0 ? 'لم أتأكد من بعض الكلمات: أعد قراءتها.' : 'أحسنت. تابع.');
- window.__lastHyp = hyp;
+ if (prob >= 0 && $('vib').checked) buzz(120);
+ setStatus(firstRepeat >= 0 ? (KIND[kindOf(base + firstRepeat)]?.t || 'راجع') + '. أعد الكلمة المعلّمة.' : (prob >= 0 ? 'تابع، وراجع الكلمة المعلّمة لاحقاً.' : 'أحسنت. تابع.'));
+ if (DEBUG) window.__lastHyp = hyp;
  showErr(prob); scrollCur(prob >= 0 ? prob : null);
  if (cursor >= W.length && listening) stopMic(true);
 }
 
+function setLevel(v) { const m = $('r-lvl'); if (m) m.style.setProperty('--lv', listening ? v.toFixed(2) : 0); }
+$('err-d').onclick = () => { if (errW >= 0) openWord(errW); };
 async function reqWakeLock() {
  try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
@@ -361,7 +411,8 @@ async function startMic() {
    workletNode = new AudioWorkletNode(ctx, 'anisi-vad-processor');
    workletNode.port.onmessage = (e) => {
     const m = e.data;
-    if (m.type === 'voice') lastAct = Date.now();
+    if (m.type === 'level') setLevel(m.v);
+    else if (m.type === 'voice') lastAct = Date.now();
     else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate));
     else if (m.type === 'flushed' && flushFallback) { const f = flushFallback; flushFallback = null; f(); }
    };
@@ -374,7 +425,7 @@ async function startMic() {
  if (!usedWorklet) {
   proc = ctx.createScriptProcessor(4096, 1, 1);
   let buf = [], silent = 0, voiced = false;
-  const rate = ctx.sampleRate;
+  const rate = ctx.sampleRate, recent = [], keep = Math.ceil(6 * rate / 4096); let seen = 0;
   const cut = () => {
    const all = new Float32Array(buf.length * 4096);
    buf.forEach((b, i) => all.set(b, i * 4096));
@@ -385,7 +436,12 @@ async function startMic() {
    const x = e.inputBuffer.getChannelData(0);
    let en = 0; for (let i = 0; i < x.length; i++) en += x[i] * x[i];
    en = Math.sqrt(en / x.length);
-   if (en > 0.012) { voiced = true; silent = 0; lastAct = Date.now(); } else silent += x.length / rate;
+   // same adaptive threshold as audio-worklet.js (minimum of the last 6 s, x3, kept in 0.006..0.035)
+   recent.push(en); if (recent.length > keep) recent.shift();
+   let thr = Math.min(0.035, Math.max(0.006, Math.min(...recent) * 3));
+   if (++seen * 4096 < rate) thr = Math.min(0.012, thr);
+   setLevel(Math.min(1, en / (thr * 4)));
+   if (en > thr) { voiced = true; silent = 0; lastAct = Date.now(); } else silent += x.length / rate;
    if (voiced) buf.push(new Float32Array(x));
    const dur = buf.length * 4096 / rate;
    if (voiced && ((silent > 0.5 && dur > 1) || dur > 18)) cut();
@@ -415,7 +471,7 @@ async function stopMic(fromHandle) {
  proc && proc.disconnect(); proc = null;
  stream && stream.getTracks().forEach(t => t.stop()); stream = null;
  try { ctx && ctx.close(); } catch (e) {} ctx = null;
- relWakeLock();
+ relWakeLock(); setLevel(0);
  if (!fromHandle) { setStatus('جارٍ إنهاء التحليل…'); await inferChain; }
  setStatus('متوقف.');
  summarize();
@@ -448,7 +504,7 @@ $('r-gear').onclick = () => { $('rmenu').classList.toggle('on'); };
 $('r-menu-set').onclick = () => { $('rmenu').classList.remove('on'); show('set'); };
 $('r-menu-range').onclick = () => { $('rmenu').classList.remove('on'); $('r-change').click(); };
 $('skip').addEventListener('click', () => $('rmenu').classList.remove('on'));
-$('skip').onclick = () => { if (cursor < W.length) { state[cursor] = 'mark'; cursor++; render(); } };
+$('skip').onclick = () => { if (cursor < W.length) { state[cursor] = 'mark'; WD[cursor] = { kind: 'skipped-user' }; logMiss(cursor); cursor++; render(); } };
 $('scope').onchange = () => { fillUnits(); resetRange(); load(); };
 $('unit').onchange = load;
 $('riwaya').onchange = () => { fsPreview(); if ($('riwaya').value !== 'qal') $('scope').value = 'custom'; fillUnits(); resetRange(); load(); };
@@ -480,16 +536,47 @@ $('file').onchange = async e => {
  }
 };
 
+// ---- word sheet: what was expected, what was heard, which letters, and what to do about it ----
 let cur = -1;
-function openVerdict(i) { cur = i; $('vword').textContent = W[i].raw + '  (' + state[i] + ')'; $('verdict').style.display = 'block'; }
-$('verdict').onclick = e => {
- const v = e.target.dataset && e.target.dataset.v; if (!v) return;
- if (v !== 'close' && cur >= 0) {
-  verdicts.push({ t: Date.now(), riwaya: $('riwaya').value, sura: +$('sura').value, word_index: cur, word: W[cur].raw, shown_state: state[cur], muqri_verdict: v });
-  setls('verdicts', verdicts); upd();
- }
- $('verdict').style.display = 'none';
+function logVerdict(i, v) {
+ verdicts.push({ t: Date.now(), riwaya: $('riwaya').value, verse: VK[verseOf(i)], word_index: i, word: W[i].raw, shown_state: state[i], kind: kindOf(i), heard: (WD[i] && WD[i].heard) || '', muqri_verdict: v });
+ setls('verdicts', verdicts); upd();
+}
+function openWord(i) {
+ if (!W[i]) return;
+ cur = i;
+ const st = state[i], k = kindOf(i), d = WD[i] || {}, hiddenNow = st === 'hidden' && HIDE;
+ $('ws-ref').textContent = verseRef(i);
+ const pill = $('ws-pill');
+ pill.className = 'pill ' + (st === 'ok' ? 'p-ok' : st === 'hidden' ? 'p-wait' : st === 'mark' ? 'p-bad' : 'p-rev');
+ pill.textContent = st === 'hidden' ? 'لم تُقرأ بعد' : KIND[k] ? KIND[k].t : 'تحتاج مراجعة';
+ const big = $('ws-word');
+ if (hiddenNow) { big.textContent = '• • •'; big.classList.add('veiled'); }
+ else { big.classList.remove('veiled'); paintWord(big, W[i].raw, (st === 'repeat' || st === 'mark') && d.hits && d.hits.length ? d.hits : null); }
+ $('ws-desc').textContent = st === 'hidden' ? 'الكلمة مخفية لأنك لم تقرأها بعد. يمكنك كشفها إن نسيتها، وتُعلَّم حينها للمراجعة.' : KIND[k] ? KIND[k].d : '';
+ const showCmp = !hiddenNow && st !== 'hidden' && (k === 'wrong' || k === 'unclear' || (st === 'ok' && d.edge));
+ $('ws-cmp').style.display = showCmp ? '' : 'none';
+ if (showCmp) $('ws-heard').textContent = d.heard || '—';
+ $('ws-tries').textContent = FLAGS[i] > 1 ? 'تعثّرت فيها ' + AR_DIG(FLAGS[i]) + ' مرات في هذه الجلسة.' : '';
+ const bad = st === 'repeat' || st === 'mark';
+ $('ws-retry').style.display = bad ? '' : 'none';
+ $('ws-accept').style.display = bad ? '' : 'none';
+ $('ws-reveal').style.display = hiddenNow ? '' : 'none';
+ $('ws-flag').style.display = st === 'ok' ? '' : 'none';
+ $('wsheet').classList.add('on');
+}
+const closeWord = () => $('wsheet').classList.remove('on');
+$('wsheet').onclick = e => { if (e.target === $('wsheet')) closeWord(); };
+$('ws-close').onclick = closeWord;
+$('ws-retry').onclick = () => { closeWord(); const v = verseOf(cur); cursor = resetVerse(v); render(); showErr(-1); scrollCur(); setStatus('أعد الآية من أولها.'); };
+// the reciter (or teacher) is sure the word was read correctly: accept it, and record the verdict for tuning
+$('ws-accept').onclick = () => {
+ const i = cur; logVerdict(i, 'right'); state[i] = 'ok'; WD[i] = { ...(WD[i] || {}), kind: null, overridden: true };
+ if (cursor === i) { cursor = i + 1; while (cursor < W.length && state[cursor] === 'ok') cursor++; }
+ render(); if (errW === i) showErr(-1); closeWord(); setStatus('اعتُمدت الكلمة صحيحة. تابع.');
 };
+$('ws-flag').onclick = () => { const i = cur; logVerdict(i, 'wrong'); state[i] = 'mark'; WD[i] = { ...(WD[i] || {}), kind: 'wrong' }; FLAGS[i]++; logMiss(i); render(); closeWord(); };
+$('ws-reveal').onclick = () => { const i = cur; state[i] = 'mark'; WD[i] = { kind: 'revealed' }; FLAGS[i]++; logMiss(i); if (cursor === i) cursor++; render(); closeWord(); };
 $('export').onclick = () => {
  const a = document.createElement('a');
  a.href = URL.createObjectURL(new Blob([JSON.stringify(verdicts, null, 1)], { type: 'application/json' }));
@@ -505,15 +592,15 @@ $('bk-exp').onclick = () => {
  $('bk-msg').textContent = 'تم تصدير النسخة الاحتياطية بنجاح.';
 };
 const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
-const isKey = (k) => /^\d{1,3}:\d{1,3}$/.test(k) && +k.split(':')[0] >= 1 && +k.split(':')[0] <= 114;
+const isKey = (k) => { const [r, kk] = splitVkey(k); return (r === null || r === 'haf' || r === 'qal') && /^\d{1,3}:\d{1,3}$/.test(kk) && +kk.split(':')[0] >= 1 && +kk.split(':')[0] <= 114; };
 const cnt = (v) => Math.min(100000, Math.max(0, Math.floor(+v) || 0));
 function cleanBackup(data) {
- const out = {};
+ const out = {}, br = data.riwaya === 'qal' ? 'qal' : 'haf';
  if (data.riwaya === 'haf' || data.riwaya === 'qal') out.riwaya = data.riwaya;
  if (Array.isArray(data.mem)) out.mem = data.mem.slice(0, 114).map(x => ({ s: Math.min(114, Math.max(1, +x.s || 1)), from: Math.max(1, Math.floor(+x.from) || 1), to: Math.max(1, Math.floor(+x.to) || 1) })).filter(x => x.from <= x.to);
- if (data.mistakes && typeof data.mistakes === 'object') { out.mistakes = {}; for (const [k, v] of Object.entries(data.mistakes)) if (isKey(k)) out.mistakes[k] = Math.max(1, cnt(v)); }
+ if (data.mistakes && typeof data.mistakes === 'object') { out.mistakes = {}; for (const [k, v] of Object.entries(data.mistakes)) if (isKey(k)) out.mistakes[k] = Math.max(1, cnt(v)); out.mistakes = prefixKeys(out.mistakes, br); }
  if (Array.isArray(data.sessions)) { const m = {}; for (const x of data.sessions) if (x && isDay(x.d)) m[x.d] = (m[x.d] || 0) + cnt(x.ok); out.sessions = Object.keys(m).sort().slice(-800).map(d => ({ d, ok: m[d] })); }
- if (data.stats && typeof data.stats === 'object') { out.stats = {}; for (const [k, v] of Object.entries(data.stats)) if (isKey(k) && v) out.stats[k] = { ok: cnt(v.ok), bad: cnt(v.bad) }; }
+ if (data.stats && typeof data.stats === 'object') { out.stats = {}; for (const [k, v] of Object.entries(data.stats)) if (isKey(k) && v) out.stats[k] = { ok: cnt(v.ok), bad: cnt(v.bad) }; out.stats = prefixKeys(out.stats, br); }
  if (data.prefs && typeof data.prefs === 'object') {
   const p = data.prefs, o = {};
   for (const k of ['dark', 'hide', 'vib', 'remind', 'chime']) if (typeof p[k] === 'boolean') o[k] = p[k];
@@ -569,7 +656,7 @@ $('bk-do').onclick = () => {
 
 function logMiss(i) {
  let j = 0; for (let k = 0; k < VS.length; k++) if (VS[k] <= i) j = k;
- const key = VK[j]; if (MS.has(key)) return; MS.add(key);
+ const key = vkey($('riwaya').value, VK[j]); if (MS.has(key)) return; MS.add(key);
  const m = ls('anisi_mistakes', {}); m[key] = (m[key] || 0) + 1; setls('anisi_mistakes', m);
 }
 
@@ -674,10 +761,28 @@ function summarize() {
   setls('anisi_sessions', sess.slice(-800)); // one row per day, so the cap is ~2 years of days and never cuts a streak
   logged = okC;
  }
- revWords = rv; const sec = Math.round((Date.now() - sessT0) / 1000);
- $('sm-sub').textContent = scopeLabel(); $('sm-ok').textContent = okC + ' من ' + W.length; $('sm-rv').textContent = rv.length;
- $('sm-t').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
- $('sm-words').textContent = rv.slice(0, 8).map(i => W[i].raw).join('  ');
+ revWords = rv; const sec = sessT0 ? Math.round((Date.now() - sessT0) / 1000) : 0;
+ // accuracy = words right on the first try, out of the words read
+ let fixed = 0; state.forEach((x, i) => { if (x === 'ok' && FLAGS[i] > 0) fixed++; });
+ const read = okC + rv.length, acc = read ? Math.round((okC - fixed) * 100 / read) : 0;
+ $('sm-ring').style.setProperty('--p', acc);
+ $('sm-ring').className = 'ring ' + (acc >= 95 ? 'r-hi' : acc >= 80 ? 'r-mid' : 'r-lo');
+ $('sm-acc').textContent = AR_DIG(acc) + '٪';
+ $('sm-h').textContent = rv.length === 0 && acc >= 95 ? 'ممتاز، بارك الله فيك' : rv.length === 0 ? 'أحسنت' : acc >= 80 ? 'جيد، بقيت كلمات قليلة' : 'تحتاج إلى مراجعة';
+ $('sm-sub').textContent = scopeLabel();
+ $('sm-ok').textContent = AR_DIG(okC) + '/' + AR_DIG(W.length); $('sm-fx').textContent = AR_DIG(fixed); $('sm-rv').textContent = AR_DIG(rv.length);
+ $('sm-t').textContent = sec ? AR_DIG(Math.floor(sec / 60)) + ':' + AR_DIG(String(sec % 60).padStart(2, '0')) : '—';
+ const list = $('sm-list'); list.innerHTML = '';
+ rv.slice(0, 30).forEach(i => {
+  const b = document.createElement('button'); b.className = 'erow';
+  const w = document.createElement('span'); w.className = 'ew'; paintWord(w, W[i].raw, WD[i] && WD[i].hits && WD[i].hits.length ? WD[i].hits : null);
+  const m = document.createElement('span'); m.className = 'em'; m.innerHTML = '<b></b><small></small>';
+  m.firstChild.textContent = KIND[kindOf(i)] ? KIND[kindOf(i)].t : 'تحتاج مراجعة'; m.lastChild.textContent = verseRef(i);
+  b.appendChild(w); b.appendChild(m);
+  b.onclick = () => { $('summary').classList.remove('on'); scrollCur(i); openWord(i); };
+  list.appendChild(b);
+ });
+ $('sm-lh').style.display = rv.length ? '' : 'none';
  $('sm-rev').style.display = rv.length ? 'block' : 'none';
  $('summary').classList.add('on'); homeRefresh();
  if (rv.length === 0 && okC > 0 && $('s-chime').checked) chime();
@@ -708,7 +813,7 @@ function renderWeek() {
   if (isDone) doneCount++;
   const el = document.createElement('div');
   el.className = 'wday' + (isDone ? ' done' : '') + (ds === todayStr ? ' today' : '');
-  el.innerHTML = `<i>${isDone ? '✓' : ''}</i><span>يوم<b>${7 - k}</b></span>`;
+  el.innerHTML = `<i>${isDone ? '✓' : ''}</i><span>${['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d.getDay()]}<b>${AR_DIG(d.getDate())}</b></span>`;
   box.appendChild(el);
  }
  if ($('h-week-lbl')) $('h-week-lbl').textContent = doneCount + ' من 7 أيام';
@@ -719,13 +824,15 @@ function homeRefresh() {
  $('h-title').textContent = scopeLabel() || 'سورة الفاتحة';
  $('h-sub').textContent = RN[r] || '';
  if ($('h-riw-pill')) $('h-riw-pill').textContent = RSHORT[r] || 'حفص';
- const td = localDay(), ok = ls('anisi_sessions', []).filter(x => x.d === td).reduce((a, x) => a + x.ok, 0), tot = Math.max(W.length, 1);
- $('h-bar').style.width = Math.min(100, Math.round(ok * 100 / tot)) + '%';
- $('h-prog').textContent = 'قرأت اليوم ' + ok + ' كلمة صحيحة';
+ const td = localDay(), ok = ls('anisi_sessions', []).filter(x => x.d === td).reduce((a, x) => a + x.ok, 0);
+ // the bar shows progress through the current wird; today's word count is a separate figure
+ const done = state.filter(x => x === 'ok').length, pct = W.length ? Math.round(done * 100 / W.length) : 0;
+ $('h-bar').style.width = pct + '%';
+ $('h-prog').textContent = 'أنجزت ' + AR_DIG(pct) + '٪ من الورد · قرأت اليوم ' + AR_DIG(ok) + ' كلمة';
  $('h-streak').textContent = streak();
  let memC = 0; for (const x of ls('anisi_mem', [])) memC += Math.max(0, (x.to || 0) - (x.from || 0) + 1);
  $('h-mem').textContent = memC;
- const m = ls('anisi_mistakes', {}), entries = Object.entries(m);
+ const m = ls('anisi_mistakes', {}), entries = Object.entries(m).filter(([k]) => splitVkey(k)[0] === r).map(([k, c]) => [splitVkey(k)[1], c]);
  if ($('h-mis-cnt')) $('h-mis-cnt').textContent = entries.length;
  renderWeek();
  const list = entries.sort((a, b) => b[1] - a[1]).slice(0, 4), box = $('h-rev');
@@ -831,9 +938,9 @@ const tKey = (s, a) => s + ':' + a;
 const tRef = (s, a) => 'سورة ' + NAMES[s - 1] + ' · الآية ' + a;
 const tMem = () => ls('anisi_mem', []);
 function memVerses() { const out = [], r = tRiw(); for (const x of tMem()) for (let a = x.from; a <= x.to; a++) if (texts[r] && texts[r][x.s] && texts[r][x.s][a - 1]) out.push([x.s, a]); return out; }
-function mistakeVerses() { const m = ls('anisi_mistakes', {}), r = tRiw(); return Object.keys(m).map(k => k.split(':').map(Number)).filter(([s, a]) => texts[r] && texts[r][s] && texts[r][s][a - 1]); }
+function mistakeVerses() { const m = ls('anisi_mistakes', {}), r = tRiw(); return Object.keys(m).map(splitVkey).filter(([kr]) => kr === r).map(([, k]) => k.split(':').map(Number)).filter(([s, a]) => texts[r] && texts[r][s] && texts[r][s][a - 1]); }
 function tRecord(s, a, ok) {
- const st = ls('anisi_stats', {}), k = tKey(s, a);
+ const st = ls('anisi_stats', {}), k = vkey(tRiw(), tKey(s, a));
  st[k] = st[k] || { ok: 0, bad: 0 }; ok ? st[k].ok++ : st[k].bad++; setls('anisi_stats', st);
  const m = ls('anisi_mistakes', {});
  if (!ok) { m[k] = (m[k] || 0) + 1; setls('anisi_mistakes', m); }
@@ -1081,7 +1188,7 @@ function tFinish() {
 }
 function mixed(vs, n, opts = {}) {
  const types = opts.types || ['complete', 'next', 'where'], st = ls('anisi_stats', {});
- const w = vs.map(v => [v, 1 + (st[tKey(...v)]?.bad || 0) * 2]), qs = [];
+ const w = vs.map(v => [v, 1 + (st[vkey(tRiw(), tKey(...v))]?.bad || 0) * 2]), qs = [];
  for (let i = 0; i < n && w.length; i++) {
   let t = w.reduce((a, b) => a + b[1], 0), r = Math.random() * t, v = w[0][0];
   for (const x of w) { r -= x[1]; if (r <= 0) { v = x[0]; break; } }
@@ -1247,3 +1354,5 @@ function chime() {
     setTimeout(() => { try { C.close(); } catch (e) {} }, 1600);
   } catch (e) {}
 }
+// test hook, only with ?debug in the address
+if (DEBUG) window.__anisi = { applyHyp, summarize, openWord, words: () => W.map(w => w.key) };

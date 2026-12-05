@@ -64,7 +64,8 @@ export async function logprobs(ort,sess,wave){const {data,T}=fbank(wave);
 export function greedy(lp,T,V=31){let prev=-1,s='',conf=[];for(let t=0;t<T;t++){let b=0,bv=-1e9;for(let v=0;v<V;v++){const x=lp[t*V+v];if(x>bv){bv=x;b=v;}}
  if(b!==prev&&b!==0){s+=TOKENS[b];conf.push(Math.exp(bv));}prev=b;}return {text:s.replace(/\s+/g,' ').trim(),conf};}
 // ---- text normalisation (mirrors G1) ----
-const MAP={'ٱ':'ا','أ':'ا','إ':'ا','آ':'ا','ى':'ي','ة':'ه','ؤ':'و','ئ':'ي','ء':'','ٰ':''};
+// ے (yeh barree) is how the KFGQPC Qalun text writes a final ya (فِے، الذِے، شَےْء): it is a ya, not something to drop
+const MAP={'ٱ':'ا','أ':'ا','إ':'ا','آ':'ا','ى':'ي','ے':'ي','ة':'ه','ؤ':'و','ئ':'ي','ء':'','ٰ':''};
 const LET=new Set('ابتثجحخدذرزسشصضطظعغفقكلمنهوي');
 export function norm(w){let o='';for(const c0 of w.normalize('NFC')){const c=MAP[c0]!==undefined?MAP[c0]:c0;if(LET.has(c))o+=c;}return o;}
 export function words(ayahText){return ayahText.split(/\s+/).map(w=>({raw:w,key:norm(w)})).filter(w=>w.key);}
@@ -77,27 +78,47 @@ export function classify(expWords,hyp,opt={}){const hi=opt.hi??0.86,lo=opt.lo??0
  for(const w of expWords){const c=Math.round(off*hyp.length/total);off+=w.key.length+1;
   const s=bestSim(w.key,hyp,c-win-w.key.length,c+win+w.key.length);
   out.push({score:s,state:s>=hi?'ok':(s>=lo?'repeat':'mark')});}return out;}
-export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.5,hiLong=opt.hiLong??hi,longLen=opt.longLen??6,minHyp=opt.minHyp??0;const hyp=hypRaw.replace(/ /g,'');
+// Letters-only alignment of what was heard (hypRaw) against the expected words.
+// opt.ctx: how many leading words of expWords were already recited. Reciters often restart a few words back
+// ("rabt"); those words may be heard again at no cost, and results are returned only for the words after them.
+export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.5,hiLong=opt.hiLong??hi,longLen=opt.longLen??6,minHyp=opt.minHyp??0,ctxW=Math.max(0,Math.min(opt.ctx??0,expWords.length));const hyp=hypRaw.replace(/ /g,'');
  const exp=[],wid=[],wstart=[];expWords.forEach((w,i)=>{wstart[i]=exp.length;for(const c of w.key){exp.push(c);wid.push(i);}});
+ const ctxL=ctxW<expWords.length?wstart[ctxW]:exp.length;
  const n=exp.length,m=hyp.length,B=65536,D=Array.from({length:n+1},()=>new Int32Array(m+1));
- // cost = edits*65536 - matches: minimal edit distance first, then as many exactly matched letters as possible (so one dropped or added letter cannot shift the alignment of its neighbours)
- for(let j=1;j<=m;j++)D[0][j]=j*B;for(let i=1;i<=n;i++){D[i][0]=i*B;for(let j=1;j<=m;j++){const eq=exp[i-1]===hyp[j-1];D[i][j]=Math.min(D[i-1][j]+B,D[i][j-1]+B,D[i-1][j-1]+(eq?-1:B));}}
+ // cost = edits*65536 - matches: minimal edit distance first, then as many exactly matched letters as possible (so one dropped or added letter cannot shift the alignment of its neighbours).
+ // Starting anywhere inside the context words is free, so a repeat of the last words never counts as an insertion.
+ for(let j=1;j<=m;j++)D[0][j]=j*B;for(let i=1;i<=n;i++){D[i][0]=i<=ctxL?0:(i-ctxL)*B;for(let j=1;j<=m;j++){const eq=exp[i-1]===hyp[j-1];D[i][j]=Math.min(D[i-1][j]+B,D[i][j-1]+B,D[i-1][j-1]+(eq?-1:B));}}
  let bi=0,bv=1e12;for(let i=0;i<=n;i++){const v=D[i][m];if(v<bv){bv=v;bi=i;}}
- const match=new Uint8Array(n);let i=bi,j=m,matched=0;
+ const match=new Uint8Array(n),hj0=new Int32Array(n).fill(-1);let i=bi,j=m,matched=0;
  while(i>0&&j>0){const d=D[i][j],eq=exp[i-1]===hyp[j-1];
-  if(eq&&d===D[i-1][j-1]-1){match[i-1]=1;matched++;i--;j--;}
-  else if(d===D[i-1][j]+B)i--;else if(d===D[i][j-1]+B)j--;else{i--;j--;}}
- const cnt=expWords.map(()=>0),len=expWords.map(w=>w.key.length);for(let k=0;k<bi;k++)cnt[wid[k]]+=match[k];
+  if(eq&&d===D[i-1][j-1]-1){match[i-1]=1;hj0[i-1]=j-1;matched++;i--;j--;}
+  else if(d===D[i-1][j]+B)i--;else if(d===D[i][j-1]+B)j--;else if(d===D[i-1][j-1]+B){hj0[i-1]=j-1;i--;j--;}else break;}
+ const N=expWords.length,cnt=new Array(N).fill(0),len=expWords.map(w=>w.key.length);for(let k=0;k<bi;k++)cnt[wid[k]]+=match[k];
+ // what was heard for each word: the span of the transcript aligned to its letters
+ const heard=expWords.map((w,k)=>{let a=-1,b=-1;for(let q=wstart[k];q<wstart[k]+len[k];q++)if(hj0[q]>=0){if(a<0)a=hj0[q];b=hj0[q];}return a<0?'':hyp.slice(a,b+1);});
  // noise guard: if almost none of what was heard fits the words expected next, the chunk is not a reading of them (breath, echo, a repeat of something already done)
  const noise=m>0&&matched/m<minHyp;
- const out=expWords.map((w,k)=>{
+ let out=expWords.map((w,k)=>{
   const inSpan=!noise&&bi>=wstart[k]+Math.max(1,len[k]-1)&&cnt[k]>0;const s=inSpan?cnt[k]/len[k]:0;
-  const need=len[k]>=longLen?hiLong:hi;
-  return {score:s,covered:inSpan,state:!inSpan?'pending':(s>=need?'ok':(s>=lo?'repeat':'mark'))};});
+  const hits=Array.from(match.subarray(wstart[k],wstart[k]+len[k]));
+  // long words may keep one misheard letter, but never in the last two letters: that is where case endings live (العالمين / العالمون)
+  const tail=hits.length<2||(hits[hits.length-1]&&hits[hits.length-2]);
+  const need=len[k]>=longLen&&tail?hiLong:hi;
+  return {score:s,covered:inSpan,hits,heard:inSpan?heard[k]:'',state:!inSpan?'pending':(s>=need?'ok':(s>=lo?'repeat':'mark'))};});
  // the last word of a chunk sits next to a pause and its FINAL letter is the one the model most often hears wrong (e.g. ريب heard as ريد): accept exactly that one error, for words of 3+ letters
  const edge=opt.edge??false;let lastK=-1;out.forEach((o,k)=>{if(o.covered)lastK=k;});
- if(edge&&lastK>=0&&out[lastK].state==='repeat'&&len[lastK]>=3&&cnt[lastK]===len[lastK]-1&&!match[wstart[lastK]+len[lastK]-1])out[lastK].state='ok';
+ if(edge&&lastK>=ctxW&&out[lastK].state==='repeat'&&len[lastK]>=3&&cnt[lastK]===len[lastK]-1&&!match[wstart[lastK]+len[lastK]-1]){out[lastK].state='ok';out[lastK].edge=true;}
  // a word of 3+ letters that was never heard, with later words heard after it, was skipped (a reciter mixing two similar verses): ask for it again and credit nothing after it, so the app never completes a verse the reciter did not say. Short words (1-2 letters) are often dropped by the model on clean audio, so they stay tolerated.
  if(!noise){let lastC=-1;out.forEach((o,k)=>{if(o.covered)lastC=k;});
-  for(let k=0;k<lastC;k++){if(!out[k].covered&&len[k]>=3){out[k]={score:0,covered:true,state:'repeat',skipped:true};for(let q=k+1;q<out.length;q++)out[q]={score:0,covered:false,state:'pending'};break;}}}
- out.noise=noise;out.matched=matched;return out;}
+  for(let k=ctxW;k<lastC;k++){if(!out[k].covered&&len[k]>=3){out[k]={score:0,covered:true,hits:new Array(len[k]).fill(0),heard:'',state:'repeat',skipped:true};for(let q=k+1;q<out.length;q++)out[q]={score:0,covered:false,hits:[],heard:'',state:'pending'};break;}}}
+ for(const o of out)if(o.covered&&o.state!=='ok'&&!o.skipped)o.kind=o.heard?'wrong':'unclear';
+ out=out.slice(ctxW);
+ out.noise=noise;out.matched=matched;out.ctxOnly=!noise&&matched>0&&bi<=ctxL;return out;}
+
+// Splits a word as written (with its marks) into visual pieces, each tied to the index of its letter in norm(word),
+// or -1 for pieces that norm() drops (hamza, dagger alif). Used to colour the letters that were not heard.
+export function letterParts(raw){const parts=[];let k=0;
+ for(const c0 of raw.normalize('NFC')){const c=MAP[c0]!==undefined?MAP[c0]:c0;
+  if(/\p{M}/u.test(c0)&&parts.length){parts[parts.length-1].t+=c0;continue;} // harakat, shadda, dagger alif stay on their letter
+  parts.push({t:c0,k:LET.has(c)?k++:-1});}
+ return parts;}

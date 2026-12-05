@@ -1,7 +1,14 @@
-// Pause-based segmentation, same tuning as the tested v1.2 decoder:
-// energy threshold 0.012 per 4096-sample block, cut after 0.5 s of silence (once > 1 s of speech) or at 18 s.
+// Pause-based segmentation: cut after 0.5 s of silence (once > 1 s of speech) or at 18 s.
+// The voice threshold follows the room: 3x the background level, kept between 0.006 and 0.035 RMS per 4096-sample block
+// (0.012, the value tuned in v1.2, until there is a reading). The background is the quietest block of the last 6 s
+// (minimum statistics): pauses between phrases reveal it, and the 0.035 cap means even a long unbroken recitation stays
+// above the threshold. In a quiet room soft recitation is heard; in a noisy one the noise no longer keeps the detector
+// "voiced" until the 18 s limit.
 // No partial results. A 'flush' message emits whatever speech is buffered (used when the user stops the mic).
 const BLOCK = 4096;
+const T_MIN = 0.006, T_MAX = 0.035, T_START = 0.012;
+// for the first second the reading may itself be speech, so it never makes the threshold stricter than T_START
+export function voiceThreshold(recent, warm) { if (!recent.length) return T_START; const t = Math.min(T_MAX, Math.max(T_MIN, Math.min(...recent) * 3)); return warm ? t : Math.min(T_START, t); }
 class AnisiVadProcessor extends AudioWorkletProcessor {
  constructor() {
   super();
@@ -11,6 +18,8 @@ class AnisiVadProcessor extends AudioWorkletProcessor {
   this.samples = 0;
   this.block = new Float32Array(BLOCK);
   this.blockIdx = 0;
+  this.recent = []; // RMS of the last blocks, for the background estimate
+  this.keep = Math.ceil(6 * sampleRate / BLOCK);
   this.port.onmessage = (e) => { if (e.data && e.data.type === 'flush') this.flush(); };
  }
  process(inputs) {
@@ -49,7 +58,11 @@ class AnisiVadProcessor extends AudioWorkletProcessor {
   let en = 0;
   for (let i = 0; i < x.length; i++) en += x[i] * x[i];
   en = Math.sqrt(en / x.length);
-  if (en > 0.012) { this.voiced = true; this.silent = 0; this.port.postMessage({ type: 'voice' }); }
+  this.recent.push(en); if (this.recent.length > this.keep) this.recent.shift();
+  this.seen = (this.seen || 0) + 1;
+  const thr = voiceThreshold(this.recent, this.seen * BLOCK >= sampleRate);
+  this.port.postMessage({ type: 'level', v: Math.min(1, en / (thr * 4)) });
+  if (en > thr) { this.voiced = true; this.silent = 0; this.port.postMessage({ type: 'voice' }); }
   else this.silent += x.length / sampleRate;
   if (this.voiced) {
    this.buf.push(x); this.samples += x.length;
