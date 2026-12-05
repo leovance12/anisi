@@ -361,6 +361,9 @@ label.f{display:block;margin:12px 0 5px;font-size:14px;color:var(--mut);font-wei
 .ws-cmp{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px;text-align:center;margin:14px 0 4px}
 .ws-cmp span{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
 .ws-cmp b{font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:24px;font-weight:400;letter-spacing:.06em}
+.ws-sim{background:var(--goldl);border-radius:14px;padding:10px 12px;margin:12px 0 4px}
+.ws-sim span{display:block;font-size:12.5px;font-weight:700;color:var(--gold-ink)}
+.ws-sim p{margin:4px 0 0;font-family:'Anisi Quran','Amiri','Noto Naskh Arabic',serif;font-size:21px;line-height:1.9;color:var(--ink);max-height:7.6em;overflow:auto}
 .ws-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .ws-acts .btn{font-size:15.5px;padding:13px 8px}
 .ws-acts #ws-close{grid-column:1/-1}
@@ -699,6 +702,7 @@ mark.phr{background:var(--goldl);color:var(--gold-ink);border-radius:6px;padding
  <div class="ws-cmp" id="ws-cmp">
   <span>ما سمعه التطبيق</span><b id="ws-heard"></b>
  </div>
+ <div class="ws-sim" id="ws-sim"><span id="ws-sim-ref"></span><p id="ws-sim-t"></p></div>
  <div class="small" id="ws-tries" style="text-align:center;margin-top:6px"></div>
  <div class="ws-acts">
   <button class="btn green" id="ws-retry">أعد الآية</button>

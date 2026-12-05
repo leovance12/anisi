@@ -54,6 +54,13 @@ test('a changed case ending is not tolerated on long words', () => {
  assert.deepEqual(r[3].hits, [1, 1, 1, 1, 1, 1, 0, 1]);
 });
 
+test('a dropped conjunction و/ف is never tolerated', () => {
+ const w = words('بالغيب ويقيمون الصلوه');
+ const r = align(w, 'بالغيب يقيمون الصلوه', OPT);
+ assert.equal(r[1].state, 'repeat');
+ assert.equal(r[1].kind, 'wrong');
+});
+
 test('one misheard letter inside a long word is still tolerated', () => {
  const w = words('والمستغفرين بالاسحار');
  assert.equal(align(w, 'والمستقفرين بالاسحار', OPT)[0].state, 'ok');
@@ -129,4 +136,31 @@ test('levenshtein and features stay sane', () => {
  assert.equal(T, 100);
  assert.ok(data.every(Number.isFinite));
  assert.equal(TOKENS.length, 31);
+});
+
+test('fit finds a transcript anywhere inside a text', async () => {
+ const { fit } = await import('../core.js');
+ assert.equal(fit('الحمدللهربالعالمين', 'للهرب'), 1);
+ assert.ok(fit('الحمدللهربالعالمين', 'قلهواللهاحد') < 0.5);
+ assert.equal(fit('abc', ''), 0);
+});
+
+test('drift into a similar verse is detected (Hafs 2:3 / 8:3)', async () => {
+ const { driftTo } = await import('../core.js');
+ const t = JSON.parse(readFileSync(new URL('../6-haf.json', import.meta.url)));
+ const L = (s, a) => words(t[s][a - 1]).map((w) => w.key).join('');
+ // 2:3 continues "ويقيمون الصلوة..." after "الذين يؤمنون بالغيب"; 8:3 is "الذين يقيمون الصلوة..."
+ const exp = words(t[2][2]).slice(3).map((w) => w.key).join('');
+ const others = [{ ref: [8, 3], text: L(8, 3) }, { ref: [27, 3], text: L(27, 3) }];
+ const d = driftTo(exp, others, 'الذين يقيمون الصلوه ومما رزقنهم ينفقون');
+ assert.ok(d, 'reading the wording of 8:3 is a drift');
+ assert.deepEqual(d.ref, [8, 3]);
+ // the correct continuation is not a drift, even though 8:3 shares most of it
+ assert.equal(driftTo(exp, others, 'ويقيمون الصلوه ومما رزقنهم ينفقون'), null);
+});
+
+test('drift needs clear evidence', async () => {
+ const { driftTo } = await import('../core.js');
+ assert.equal(driftTo('الحمدلله', [{ ref: [1, 1], text: 'الحمدلله' }], 'الحمد'), null); // too short
+ assert.equal(driftTo('ربالعالمين', [{ ref: [9, 9], text: 'ربالعالمين' }], 'ربالعالمين'), null); // fits both equally
 });

@@ -1,7 +1,7 @@
-import { logprobs, greedy, words, align, letterParts } from './core.js';
+import { logprobs, greedy, words, align, letterParts, driftTo } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5, CTX_WORDS = 8; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -311,8 +311,46 @@ const KIND = {
  revealed: { t: 'كشفتها', d: 'كشفت هذه الكلمة قبل قراءتها، فسُجّلت للمراجعة.' },
  wrong: { t: 'حروف مختلفة', d: 'سُمعت الكلمة بحروف تختلف عن المكتوب. الحروف المعلّمة لم تُسمع كما هي.' },
  unclear: { t: 'غير واضحة', d: 'لم تتضح الكلمة في التسجيل. أعدها بصوت أوضح.' },
- ok: { t: 'صحيحة', d: 'طابقت حروفها المكتوب.' }
+ ok: { t: 'صحيحة', d: 'طابقت حروفها المكتوب.' },
+ drift: { t: 'انتقال لآية مشابهة', d: 'يبدو أنك انتقلت من هذا الموضع إلى آية تشبهه (من المتشابهات). ارجع إلى الآية الصحيحة وأعدها.' }
 };
+// ---- mutashabihat during recitation ----
+// verse "s:a" -> the passages that resemble it (each a list of [s, a]), from mutx_<riwaya>.json
+const MUTIDX = {};
+function mutIndex(r) {
+ if (MUTIDX[r]) return MUTIDX[r];
+ const m = new Map();
+ for (const e of (MUT[r] || [])) {
+  const segs = [e.s, ...e.m].filter(sg => sg && sg.length);
+  for (const sg of segs) for (const [s, a] of sg) {
+   const k = s + ':' + a, l = m.get(k) || [];
+   for (const o of segs) if (o !== sg) l.push(o);
+   m.set(k, l);
+  }
+ }
+ return (MUTIDX[r] = m);
+}
+const segLetters = (r, sg) => sg.map(([s, a]) => (texts[r][s] && texts[r][s][a - 1]) ? words(texts[r][s][a - 1]).map(w => w.key).join('') : '').join('');
+// Did the reciter read a passage similar to the one at word i instead of it? Returns {ref, text, fit} or null.
+function findDrift(i, hyp) {
+ const r = $('riwaya').value, v = verseOf(i), idx = mutIndex(r);
+ const here = [VK[v], VK[v + 1]].filter(Boolean), seen = new Set(here), others = [];
+ for (const k of here) for (const sg of (idx.get(k) || [])) {
+  const key = sg.map(x => x.join(':')).join(',');
+  if (sg.some(x => seen.has(x.join(':'))) || seen.has(key)) continue;
+  seen.add(key); others.push({ ref: sg, text: segLetters(r, sg) });
+ }
+ if (!others.length) return null;
+ const expected = W.slice(i, VS[v + 2] ?? W.length).map(w => w.key).join('');
+ return driftTo(expected, others, hyp);
+}
+function flagDrift(i, d) {
+ if (state[i] !== 'ok') { state[i] = 'repeat'; }
+ WD[i] = { ...(WD[i] || {}), kind: 'drift', drift: d.ref };
+ FLAGS[i] = Math.max(1, FLAGS[i]); logMiss(i);
+ if (cursor > i) cursor = i;
+}
+const segRefText = (sg) => 'سورة ' + NAMES[sg[0][0] - 1] + ' · ' + (sg.length > 1 ? 'الآيات ' + AR_DIG(sg[0][1]) + '–' + AR_DIG(sg[sg.length - 1][1]) : 'الآية ' + AR_DIG(sg[0][1]));
 const kindOf = (i) => state[i] === 'ok' ? 'ok' : (WD[i] && WD[i].kind) || (state[i] === 'mark' || state[i] === 'repeat' ? 'unclear' : null);
 const verseRef = (i) => { const [s0, a0] = VK[verseOf(i)].split(':'); return 'سورة ' + NAMES[+s0 - 1] + ' · الآية ' + AR_DIG(a0); };
 // The message sits in the bar under the page, and the exact word is outlined in place.
@@ -322,7 +360,7 @@ function showErr(p) {
  if (p < 0 || !W[p]) { b.style.display = 'none'; return; }
  const k = kindOf(p), d = WD[p];
  $('err-k').textContent = KIND[k] ? KIND[k].t : 'تحتاج مراجعة';
- $('err-t').textContent = '«' + W[p].raw + '»' + (d && d.heard && k === 'wrong' ? ' — سُمعت: ' + d.heard : '');
+ $('err-t').textContent = '«' + W[p].raw + '»' + (k === 'drift' && d.drift ? ' — قرأت من ' + segRefText(d.drift) : d && d.heard && k === 'wrong' ? ' — سُمعت: ' + d.heard : '');
  b.style.display = 'flex';
  const sp = SP[p];
  if (sp) { sp.classList.add('errfocus'); }
@@ -355,7 +393,12 @@ function applyHyp(hyp) {
  const span = W.slice(c0, base + WINDOW);
  if (span.length === ctxN) return;
  const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: true, ctx: ctxN });
- if (res.noise) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
+ if (res.noise) {
+  // a chunk that fits none of the expected words may be a similar verse read in their place
+  const d = base < W.length ? findDrift(base, hyp) : null;
+  if (d) { flagDrift(base, d); render(); setStatus(KIND.drift.t + '. ارجع إلى موضعك.'); showErr(base); scrollCur(base); if ($('vib').checked) buzz(120); return; }
+  setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return;
+ }
  if (res.ctxOnly) { setStatus('سمعتك تعيد ما قرأت. تابع من حيث توقفت.'); return; }
  let firstRepeat = -1, lastCovered = -1, prob = -1;
  res.forEach((r, k) => {
@@ -374,6 +417,8 @@ function applyHyp(hyp) {
  });
 
  if (lastCovered < 0) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
+ // a skipped word or a wrong one: check whether the reciter moved into a similar verse
+ if (prob >= 0 && WD[prob] && WD[prob].kind !== 'unclear') { const d = findDrift(prob, hyp); if (d) flagDrift(prob, d); }
  cursor = base + (firstRepeat >= 0 ? firstRepeat : lastCovered + 1);
  render();
  if (prob >= 0 && $('vib').checked) buzz(120);
@@ -557,6 +602,9 @@ function openWord(i) {
  const showCmp = !hiddenNow && st !== 'hidden' && (k === 'wrong' || k === 'unclear' || (st === 'ok' && d.edge));
  $('ws-cmp').style.display = showCmp ? '' : 'none';
  if (showCmp) $('ws-heard').textContent = d.heard || '—';
+ const sim = k === 'drift' && d.drift && st !== 'ok';
+ $('ws-sim').style.display = sim ? '' : 'none';
+ if (sim) { $('ws-sim-ref').textContent = 'الآية المشابهة التي قرأت منها: ' + segRefText(d.drift); $('ws-sim-t').textContent = d.drift.map(([s, a]) => texts[$('riwaya').value][s][a - 1].replace(VNUM_TAIL, '')).join(' ۝ '); }
  $('ws-tries').textContent = FLAGS[i] > 1 ? 'تعثّرت فيها ' + AR_DIG(FLAGS[i]) + ' مرات في هذه الجلسة.' : '';
  const bad = st === 'repeat' || st === 'mark';
  $('ws-retry').style.display = bad ? '' : 'none';

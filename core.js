@@ -101,9 +101,11 @@ export function align(expWords,hypRaw,opt={}){const hi=opt.hi??0.8,lo=opt.lo??0.
  let out=expWords.map((w,k)=>{
   const inSpan=!noise&&bi>=wstart[k]+Math.max(1,len[k]-1)&&cnt[k]>0;const s=inSpan?cnt[k]/len[k]:0;
   const hits=Array.from(match.subarray(wstart[k],wstart[k]+len[k]));
-  // long words may keep one misheard letter, but never in the last two letters: that is where case endings live (العالمين / العالمون)
+  // long words may keep one misheard letter, but never in the last two letters: that is where case endings live (العالمين / العالمون),
+  // and never a leading و or ف: an added or dropped conjunction is the typical difference between similar verses (ويقيمون / يقيمون)
   const tail=hits.length<2||(hits[hits.length-1]&&hits[hits.length-2]);
-  const need=len[k]>=longLen&&tail?hiLong:hi;
+  const head=hits[0]||!(w.key[0]==='و'||w.key[0]==='ف');
+  const need=len[k]>=longLen&&tail&&head?hiLong:hi;
   return {score:s,covered:inSpan,hits,heard:inSpan?heard[k]:'',state:!inSpan?'pending':(s>=need?'ok':(s>=lo?'repeat':'mark'))};});
  // the last word of a chunk sits next to a pause and its FINAL letter is the one the model most often hears wrong (e.g. ريب heard as ريد): accept exactly that one error, for words of 3+ letters
  const edge=opt.edge??false;let lastK=-1;out.forEach((o,k)=>{if(o.covered)lastK=k;});
@@ -122,3 +124,20 @@ export function letterParts(raw){const parts=[];let k=0;
   if(/\p{M}/u.test(c0)&&parts.length){parts[parts.length-1].t+=c0;continue;} // harakat, shadda, dagger alif stay on their letter
   parts.push({t:c0,k:LET.has(c)?k++:-1});}
  return parts;}
+
+// How well a transcript fits somewhere inside a text (both as letters; spaces ignored): 1 = every heard letter
+// matches a stretch of the text, 0 = nothing does. The text may start and end anywhere, the transcript may not.
+// Used to tell which of several similar verses (mutashabihat) the reciter actually read.
+export function fit(text,hypRaw){const t=text.replace(/ /g,''),h=hypRaw.replace(/ /g,''),n=t.length,m=h.length;if(!m)return 0;if(!n)return 0;
+ let prev=new Int32Array(m+1),cur=new Int32Array(m+1);for(let j=0;j<=m;j++)prev[j]=j;let best=prev[m];
+ for(let i=1;i<=n;i++){cur[0]=0;for(let j=1;j<=m;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(t[i-1]===h[j-1]?0:1));if(cur[m]<best)best=cur[m];const x=prev;prev=cur;cur=x;}
+ return Math.max(0,1-best/m);}
+
+// Among similar passages, the one the transcript fits clearly better than the expected text, or null.
+// expected: letters expected next; others: [{ref, text}] with text as letters. margin and floor keep it conservative,
+// so a reciter is only told "you moved to another verse" when the evidence is plain.
+export function driftTo(expected,others,hyp,opt={}){const floor=opt.floor??0.8,margin=opt.margin??0.15,minLen=opt.minLen??8;
+ const h=hyp.replace(/ /g,'');if(h.length<minLen)return null;
+ const e=fit(expected,h);let best=null;
+ for(const o of others){const f=fit(o.text,h);if(f>=floor&&f-e>=margin&&(!best||f>best.fit))best={...o,fit:f,expFit:e};}
+ return best;}
