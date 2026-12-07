@@ -1,7 +1,7 @@
-import { logprobs, greedy, words, align, letterParts, driftTo } from './core.js';
+import { logprobs, greedy, dropSilentTail, words, align, letterParts, driftTo } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.2';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5, CTX_WORDS = 8; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -170,7 +170,7 @@ function ensureModel() {
 }
 
 const INFER_TIMEOUT_MS = 60000;
-async function runInference(wave) {
+async function runInference(wave, thr) {
  await ensureModel();
  if (worker) {
   // own the buffer: transferring a subarray's buffer would detach the caller's whole array
@@ -184,11 +184,11 @@ async function runInference(wave) {
     reject(new Error('infer_timeout'));
    }, INFER_TIMEOUT_MS);
    pendingInfer.set(id, { resolve, reject, timer });
-   w.postMessage({ type: 'infer', id, wave: own }, [own.buffer]);
+   w.postMessage({ type: 'infer', id, wave: own, thr }, [own.buffer]);
   });
  }
  const { lp, T } = await logprobs(ortFallback, sessFallback, wave);
- return greedy(lp, T).text;
+ return dropSilentTail(greedy(lp, T), wave, T, thr);
 }
 
 async function loadTexts() {
@@ -368,38 +368,43 @@ function showErr(p) {
 function resetVerse(v) { const f = VS[v], t = VS[v + 1] ?? W.length; for (let k = f; k < t; k++) state[k] = 'hidden'; return f; }
 
 // One utterance at a time, in order. Cursor and state are only touched here, so results can never overlap or arrive stale.
-function enqueue(wave) {
- const p = inferChain.then(() => handle(wave));
+// forced: the chunk was cut by the time limit, not at a pause, so its last word may be cut in two (see audio-worklet.js).
+function enqueue(wave, forced, thr) {
+ const p = inferChain.then(() => handle(wave, forced, thr));
  inferChain = p.catch(() => {});
  return p;
 }
 
-async function handle(wave) {
- setStatus('جارٍ التحليل…');
+async function handle(wave, forced, thr) {
+ if (!forced) setStatus('جارٍ التحليل…');
  let hyp;
- try { hyp = await runInference(wave); }
+ try { hyp = await runInference(wave, thr); }
  catch (err) {
   setStatus(err && err.message === 'infer_timeout' ? 'تعذر التحليل (انتهت المهلة). أعد قراءة المقطع.' : 'تعذر التحليل. أعد قراءة المقطع.');
   if (!modelReady) ensureModel().catch(() => {});
   return;
  }
- applyHyp(hyp);
+ applyHyp(hyp, forced);
 }
 // Judges one transcript against the words at the cursor. Separate from inference so it can be exercised with ?debug.
-function applyHyp(hyp) {
+function applyHyp(hyp, forced) {
  const base = cursor;
  // the words just before the cursor are context: re-reading them (common when resuming) costs nothing and is not judged again
  const c0 = Math.max(0, base - CTX_WORDS), ctxN = base - c0;
  const span = W.slice(c0, base + WINDOW);
  if (span.length === ctxN) return;
- const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: true, ctx: ctxN });
+ const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: !forced, ctx: ctxN });
+ // a chunk cut by the time limit: its last heard word may be cut in two. Leave it unjudged; the next chunk starts
+ // 1.5 s earlier and hears it whole (the words before it are context there, so re-hearing them costs nothing).
+ if (forced && !res.noise) { let k = res.length - 1; while (k >= 0 && res[k].state === 'pending') k--; if (k >= 0 && !res[k].skipped) res[k] = { ...res[k], state: 'pending', covered: false }; }
+ if (forced && res.noise) return; // mid-recitation: say nothing, the next chunk will tell
  if (res.noise) {
   // a chunk that fits none of the expected words may be a similar verse read in their place
   const d = base < W.length ? findDrift(base, hyp) : null;
   if (d) { flagDrift(base, d); render(); setStatus(KIND.drift.t + '. ارجع إلى موضعك.'); showErr(base); scrollCur(base); if ($('vib').checked) buzz(120); return; }
   setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return;
  }
- if (res.ctxOnly) { setStatus('سمعتك تعيد ما قرأت. تابع من حيث توقفت.'); return; }
+ if (res.ctxOnly) { if (!forced) setStatus('سمعتك تعيد ما قرأت. تابع من حيث توقفت.'); return; }
  let firstRepeat = -1, lastCovered = -1, prob = -1;
  res.forEach((r, k) => {
   if (r.state === 'pending') return;
@@ -416,7 +421,7 @@ function applyHyp(hyp) {
   }
  });
 
- if (lastCovered < 0) { setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
+ if (lastCovered < 0) { if (!forced) setStatus('لم أتبيّن القراءة. تابع من حيث توقفت.'); return; }
  // a skipped word or a wrong one: check whether the reciter moved into a similar verse
  if (prob >= 0 && WD[prob] && WD[prob].kind !== 'unclear') { const d = findDrift(prob, hyp); if (d) flagDrift(prob, d); }
  cursor = base + (firstRepeat >= 0 ? firstRepeat : lastCovered + 1);
@@ -458,7 +463,7 @@ async function startMic() {
     const m = e.data;
     if (m.type === 'level') setLevel(m.v);
     else if (m.type === 'voice') lastAct = Date.now();
-    else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate));
+    else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate), m.forced, m.thr);
     else if (m.type === 'flushed' && flushFallback) { const f = flushFallback; flushFallback = null; f(); }
    };
    src.connect(workletNode);
@@ -468,30 +473,17 @@ async function startMic() {
   } catch (e) { usedWorklet = false; }
  }
  if (!usedWorklet) {
+  // same segmentation as the worklet (audio-worklet.js exports it for this path)
+  const { Segmenter } = await import('./audio-worklet.js');
   proc = ctx.createScriptProcessor(4096, 1, 1);
-  let buf = [], silent = 0, voiced = false;
-  const rate = ctx.sampleRate, recent = [], keep = Math.ceil(6 * rate / 4096); let seen = 0;
-  const cut = () => {
-   const all = new Float32Array(buf.length * 4096);
-   buf.forEach((b, i) => all.set(b, i * 4096));
-   buf = []; voiced = false; silent = 0;
-   enqueue(resample(all, rate));
-  };
-  proc.onaudioprocess = e => {
-   const x = e.inputBuffer.getChannelData(0);
-   let en = 0; for (let i = 0; i < x.length; i++) en += x[i] * x[i];
-   en = Math.sqrt(en / x.length);
-   // same adaptive threshold as audio-worklet.js (minimum of the last 6 s, x3, kept in 0.006..0.035)
-   recent.push(en); if (recent.length > keep) recent.shift();
-   let thr = Math.min(0.035, Math.max(0.006, Math.min(...recent) * 3));
-   if (++seen * 4096 < rate) thr = Math.min(0.012, thr);
-   setLevel(Math.min(1, en / (thr * 4)));
-   if (en > thr) { voiced = true; silent = 0; lastAct = Date.now(); } else silent += x.length / rate;
-   if (voiced) buf.push(new Float32Array(x));
-   const dur = buf.length * 4096 / rate;
-   if (voiced && ((silent > 0.5 && dur > 1) || dur > 18)) cut();
-  };
-  proc.flushNow = () => { if (voiced && buf.length * 4096 / rate > 0.4) cut(); };
+  const rate = ctx.sampleRate;
+  const seg = new Segmenter(rate, (m) => {
+   if (m.type === 'level') setLevel(m.v);
+   else if (m.type === 'voice') lastAct = Date.now();
+   else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate), m.forced, m.thr);
+  });
+  proc.onaudioprocess = e => { seg.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  proc.flushNow = () => seg.flush();
   src.connect(proc);
   const mute = ctx.createGain(); mute.gain.value = 0;
   proc.connect(mute); mute.connect(ctx.destination);

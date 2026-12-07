@@ -1,5 +1,5 @@
 import * as ort from './11-ort.wasm.min.mjs';
-import { logprobs, greedy } from './core.js';
+import { logprobs, greedy, dropSilentTail } from './core.js';
 import { loadModelBytes } from './model-loader.js';
 
 ort.env.wasm.wasmPaths = {
@@ -28,7 +28,7 @@ async function doInfer(msg) {
  if (!sess) { self.postMessage({ type: 'infer_error', id: msg.id, message: 'النموذج غير جاهز بعد' }); return; }
  try {
   const { lp, T } = await logprobs(ort, sess, msg.wave);
-  self.postMessage({ type: 'result', id: msg.id, text: greedy(lp, T).text });
+  self.postMessage({ type: 'result', id: msg.id, text: dropSilentTail(greedy(lp, T), msg.wave, T, msg.thr) });
  } catch (err) {
   self.postMessage({ type: 'infer_error', id: msg.id, message: errText(err) });
  }

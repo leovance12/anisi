@@ -164,3 +164,18 @@ test('drift needs clear evidence', async () => {
  assert.equal(driftTo('الحمدلله', [{ ref: [1, 1], text: 'الحمدلله' }], 'الحمد'), null); // too short
  assert.equal(driftTo('ربالعالمين', [{ ref: [9, 9], text: 'ربالعالمين' }], 'ربالعالمين'), null); // fits both equally
 });
+
+// v1.5.2: letters the model emits over the silence after the last word are dropped
+import { dropSilentTail } from '../core.js';
+test('dropSilentTail drops only letters with no voice near them, at the end', () => {
+ const T = 100, wave = new Float32Array(T * 640);
+ for (let i = 0; i < 50 * 640; i++) wave[i] = (i % 2 ? 0.1 : -0.1); // voice in frames 0..49, silence after
+ const raw = 'عليهم غير';
+ const frames = [10, 14, 18, 22, 40, 52, 70, 74, 78];
+ const g = { text: raw, raw, frames };
+ assert.equal(dropSilentTail(g, wave, T, 0.02), 'عليهم');
+ // a letter just after the voice (CTC peaks trail the sound) is kept
+ assert.equal(dropSilentTail({ text: 'عليهم', raw: 'عليهم', frames: [10, 20, 30, 45, 53] }, wave, T, 0.02), 'عليهم');
+ // nothing to do without a threshold
+ assert.equal(dropSilentTail(g, wave, T, 0), raw);
+});
