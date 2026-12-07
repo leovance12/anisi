@@ -106,3 +106,14 @@ test('flush after a forced cut is not marked forced', () => {
  // the second chunk starts 1.5 s before the cut
  assert.ok(m[1].samples.length / SR >= 1.5);
 });
+
+test('partial copies are posted about every 0.8 s while speaking, never judged as chunks (v1.5.3)', () => {
+ const p = new Proc();
+ feed(p, noise(1, 0.002));
+ feed(p, noise(4, 0.08, 11));
+ const parts = p.sent.filter((m) => m.type === 'partial');
+ assert.ok(parts.length >= 3 && parts.length <= 5, 'partials ' + parts.length);
+ const lens = parts.map((m) => m.samples.length);
+ assert.ok(lens.every((n, i) => i === 0 || n > lens[i - 1]), 'each partial covers more of the utterance');
+ assert.equal(chunks(p).length, 0);
+});

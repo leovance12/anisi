@@ -1,13 +1,14 @@
 import { logprobs, greedy, dropSilentTail, words, align, letterParts, driftTo } from './core.js';
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.5.3';
 const HI = 0.99, LO = 0.25, WINDOW = 30; // tuned on Husary Qalun (v1.2): reveal only on exact letter match
 const HI_LONG = 0.8, LONG_LEN = 6, MIN_HYP = 0.5, CTX_WORDS = 8; // v1.4.7: words of 6+ letters tolerate one wrong letter; a chunk that barely fits the expected words is ignored as noise
 const AR_DIG = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const VNUM_TAIL = /[\s\u00a0]*[\u0660-\u0669]+\s*$/;
 let READY = false, HIDE = true, logged = 0, sessT0 = 0, errW = -1, SC = null, VK = [], OFF = null;
 let lastAct = 0, hintIdx = -1, lastCur = -1;
+let PROV = new Set(), finalsQueued = 0, partialBusy = false, gen = 0; // v1.5.3: words shown while the reciter is still speaking
 let texts = {}, W = [], WD = [], FLAGS = [], VS = [], FV = 0, MS = new Set(), cursor = 0, state = [];
 let ctx = null, stream = null, proc = null, workletNode = null, listening = false, wakeLock = null;
 let worker = null, ortFallback = null, sessFallback = null, inferId = 0, modelReady = false, modelLoading = null, flushFallback = null, inferChain = Promise.resolve();
@@ -250,13 +251,14 @@ function load() {
   FV = f;
   ay.slice(f, t).forEach((a, q) => { VK.push(s + ':' + (f + 1 + q)); VS.push(W.length); W.push(...words(a)); });
  }
+ PROV = new Set();
  state = W.map(() => 'hidden'); WD = W.map(() => null); FLAGS = W.map(() => 0); cursor = 0; logged = 0;
  render(); showErr(-1); saveLast(); updRec(); homeRefresh();
 }
 
 let built = -1, SP = [], PC = [], PT = [];
 function verseOf(i) { let j = 0; for (let k = 0; k < VS.length; k++) if (VS[k] <= i) j = k; return j; }
-function cls(i) { return 'w ' + ((state[i] === 'hidden' && !HIDE) ? 'show' : state[i]); }
+function cls(i) { return 'w ' + (state[i] === 'hidden' && PROV.has(i) ? 'ok prov' : (state[i] === 'hidden' && !HIDE) ? 'show' : state[i]); }
 function render() {
  const box = $('text');
  const lastOk = (() => { for (let k = Math.min(cursor, W.length) - 1; k >= 0; k--) { if (state[k] === 'ok') return k; if (state[k] !== 'hidden') break; } return -1; })();
@@ -370,9 +372,35 @@ function resetVerse(v) { const f = VS[v], t = VS[v + 1] ?? W.length; for (let k 
 // One utterance at a time, in order. Cursor and state are only touched here, so results can never overlap or arrive stale.
 // forced: the chunk was cut by the time limit, not at a pause, so its last word may be cut in two (see audio-worklet.js).
 function enqueue(wave, forced, thr) {
- const p = inferChain.then(() => handle(wave, forced, thr));
+ finalsQueued++; gen++;
+ const p = inferChain.then(() => handle(wave, forced, thr)).finally(() => { finalsQueued--; });
  inferChain = p.catch(() => {});
  return p;
+}
+
+// Word by word: while the reciter is still speaking, the utterance so far is transcribed and the words it matches
+// exactly are shown at once. Nothing is judged here (no error, no cursor move): the chunk sent at the pause decides,
+// and it replaces what was shown. The last heard word is never shown, as it may still be under way.
+// Skipped when the model is busy, so it never delays the real judgement.
+async function partial(wave, thr) {
+ if (partialBusy || finalsQueued > 0 || !modelReady || !listening) return;
+ partialBusy = true; const g = gen;
+ try {
+  const hyp = await runInference(wave, thr);
+  if (g !== gen || finalsQueued > 0 || !listening) return;
+  const base = cursor, c0 = Math.max(0, base - CTX_WORDS), ctxN = base - c0;
+  const span = W.slice(c0, base + WINDOW);
+  if (span.length === ctxN) return;
+  const res = align(span, hyp, { hi: HI, lo: LO, hiLong: HI_LONG, longLen: LONG_LEN, minHyp: MIN_HYP, edge: false, ctx: ctxN });
+  if (res.noise) return;
+  let last = res.length - 1; while (last >= 0 && res[last].state === 'pending') last--;
+  const next = new Set();
+  for (let k = 0; k < last && res[k].state === 'ok'; k++) next.add(base + k);
+  if (next.size <= PROV.size) return; // only ever grows between two judgements
+  PROV = next; render(); lastAct = Date.now(); clearHint();
+  const lastP = Math.max(...next); if (SP[lastP]) scrollCur(lastP);
+ } catch (e) { /* a failed preview is not an error: the real chunk follows */ }
+ finally { partialBusy = false; }
 }
 
 async function handle(wave, forced, thr) {
@@ -388,6 +416,7 @@ async function handle(wave, forced, thr) {
 }
 // Judges one transcript against the words at the cursor. Separate from inference so it can be exercised with ?debug.
 function applyHyp(hyp, forced) {
+ PROV = new Set();
  const base = cursor;
  // the words just before the cursor are context: re-reading them (common when resuming) costs nothing and is not judged again
  const c0 = Math.max(0, base - CTX_WORDS), ctxN = base - c0;
@@ -464,6 +493,7 @@ async function startMic() {
     if (m.type === 'level') setLevel(m.v);
     else if (m.type === 'voice') lastAct = Date.now();
     else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate), m.forced, m.thr);
+    else if (m.type === 'partial') partial(resample(m.samples, m.sampleRate), m.thr);
     else if (m.type === 'flushed' && flushFallback) { const f = flushFallback; flushFallback = null; f(); }
    };
    src.connect(workletNode);
@@ -481,6 +511,7 @@ async function startMic() {
    if (m.type === 'level') setLevel(m.v);
    else if (m.type === 'voice') lastAct = Date.now();
    else if (m.type === 'chunk') enqueue(resample(m.samples, m.sampleRate), m.forced, m.thr);
+   else if (m.type === 'partial') partial(resample(m.samples, m.sampleRate), m.thr);
   });
   proc.onaudioprocess = e => { seg.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
   proc.flushNow = () => seg.flush();
@@ -510,6 +541,7 @@ async function stopMic(fromHandle) {
  try { ctx && ctx.close(); } catch (e) {} ctx = null;
  relWakeLock(); setLevel(0);
  if (!fromHandle) { setStatus('جارٍ إنهاء التحليل…'); await inferChain; }
+ if (PROV.size) { PROV = new Set(); render(); }
  setStatus('متوقف.');
  summarize();
 }
