@@ -12,11 +12,13 @@
 // - one block before the first voiced one is kept, so the first letter is not cut off.
 // - a cut forced by the time limit is made at the quietest block of the last 2 s (most likely between two words),
 //   is marked `forced`, and the next chunk starts 1.5 s earlier, so a word split by the cut is heard whole again.
-// No partial results. A 'flush' message emits whatever speech is buffered (used when the user stops the mic).
+// v1.5.3: while the reciter speaks, a 'partial' copy of the utterance so far (up to its last voiced block) is posted
+// every 0.8 s, so the app can show words one by one before the pause. Only 'chunk' messages are judged.
+// A 'flush' message emits whatever speech is buffered (used when the user stops the mic).
 // Segmenter is plain JS so the ScriptProcessor fallback in app.js and the tests use exactly the same logic.
 const BLOCK = 4096;
 const T_MIN = 0.006, T_MAX = 0.035, T_START = 0.012;
-export const MAX_SEC = 6, OVERLAP_SEC = 1.5, PAUSE_SEC = 0.5, SEARCH_SEC = 2;
+export const MAX_SEC = 6, OVERLAP_SEC = 1.5, PAUSE_SEC = 0.5, SEARCH_SEC = 2, PARTIAL_SEC = 0.8;
 // for the first second the reading may itself be speech, so it never makes the threshold stricter than T_START
 export function voiceThreshold(recent, warm) { if (!recent.length) return T_START; const t = Math.min(T_MAX, Math.max(T_MIN, Math.min(...recent) * 3)); return warm ? t : Math.min(T_START, t); }
 
@@ -30,7 +32,13 @@ export class Segmenter {
   this.recent = []; this.keep = Math.ceil(6 * rate / BLOCK); this.seen = 0; this.thr = T_START;
  }
  dur() { let n = 0; for (const b of this.blocks) n += b.length; return n / this.rate; }
- reset() { this.blocks = []; this.ens = []; this.voiced = false; this.silent = 0; this.lastVoiced = -1; }
+ reset() { this.blocks = []; this.ens = []; this.voiced = false; this.silent = 0; this.lastVoiced = -1; this.sinceP = 0; }
+ partial() {
+  const bl = this.blocks.slice(0, this.lastVoiced + 2); let n = 0; for (const b of bl) n += b.length;
+  if (n / this.rate < 1) return;
+  const out = new Float32Array(n); let o = 0; for (const b of bl) { out.set(b, o); o += b.length; }
+  this.post({ type: 'partial', samples: out, sampleRate: this.rate, thr: this.thr }, [out.buffer]);
+ }
  send(blocks, forced) {
   let n = 0; for (const b of blocks) n += b.length;
   const out = new Float32Array(n); let o = 0;
@@ -75,8 +83,10 @@ export class Segmenter {
    this.blocks.push(x); this.ens.push(en);
    if (en > thr) this.lastVoiced = this.blocks.length - 1;
    const dur = this.dur();
+   this.sinceP = (this.sinceP || 0) + x.length / this.rate;
    if (this.silent > PAUSE_SEC && dur > 1) this.emitPause();
-   else if (dur > MAX_SEC) this.emitForced();
+   else if (dur > MAX_SEC) { this.emitForced(); this.sinceP = 0; }
+   else if (this.sinceP >= PARTIAL_SEC && en > thr) { this.sinceP = 0; this.partial(); }
   } else { this.prev = x; this.prevEn = en; }
  }
 }
