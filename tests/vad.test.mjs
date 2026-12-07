@@ -72,3 +72,37 @@ test('level messages stay within 0..1', () => {
  const lv = p.sent.filter((m) => m.type === 'level').map((m) => m.v);
  assert.ok(lv.length > 0 && lv.every((v) => v >= 0 && v <= 1));
 });
+
+test('a pause chunk keeps at most one block of the silence after the voice (v1.5.2)', () => {
+ const p = new Proc();
+ feed(p, noise(2, 0.002));
+ feed(p, noise(3, 0.08, 7));
+ feed(p, noise(1.5, 0.002, 3));
+ const c = chunks(p);
+ assert.equal(c.length, 1);
+ // 3 s of voice (+ the two blocks it straddles) + one block before and one after, never the whole 0.5 s pause
+ assert.ok(c[0] <= 3 + 4 * 4096 / SR + 0.01 && c[0] >= 2.9, 'chunk length ' + c[0]);
+});
+
+test('unbroken recitation is cut at about 6 s, at the quietest block, with an overlap (v1.5.2)', () => {
+ const p = new Proc();
+ feed(p, noise(1, 0.002));
+ // loud "words" with a softer gap every 0.8 s, never quiet enough to be a pause
+ for (let k = 0; k < 20; k++) { feed(p, noise(0.55, 0.1, 10 + k)); feed(p, noise(0.26, 0.04, 40 + k)); }
+ const m = p.sent.filter((x) => x.type === 'chunk');
+ assert.ok(m.length >= 2, 'expected forced cuts, got ' + m.length);
+ assert.ok(m.every((x) => x.forced), 'cuts during speech are marked forced');
+ const secs = m.map((x) => x.samples.length / SR);
+ assert.ok(secs.every((s) => s >= 4 && s <= 6.3), 'chunk lengths ' + secs);
+ assert.ok(m.every((x) => x.thr > 0), 'each chunk carries the voice threshold');
+});
+
+test('flush after a forced cut is not marked forced', () => {
+ const p = new Proc();
+ feed(p, noise(7, 0.1, 3));
+ p.flush();
+ const m = p.sent.filter((x) => x.type === 'chunk');
+ assert.ok(m.length === 2 && m[0].forced && !m[1].forced);
+ // the second chunk starts 1.5 s before the cut
+ assert.ok(m[1].samples.length / SR >= 1.5);
+});

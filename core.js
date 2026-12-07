@@ -61,8 +61,20 @@ export function fbank(w){
 export async function logprobs(ort,sess,wave){const {data,T}=fbank(wave);
  const o=await sess.run({x:new ort.Tensor('float32',data,[1,T,NB]),x_lens:new ort.Tensor('int64',BigInt64Array.from([BigInt(T)]),[1])});
  const lp=o.log_probs,L=lp.dims[1];return {lp:lp.data,T:L};}
-export function greedy(lp,T,V=31){let prev=-1,s='',conf=[];for(let t=0;t<T;t++){let b=0,bv=-1e9;for(let v=0;v<V;v++){const x=lp[t*V+v];if(x>bv){bv=x;b=v;}}
- if(b!==prev&&b!==0){s+=TOKENS[b];conf.push(Math.exp(bv));}prev=b;}return {text:s.replace(/\s+/g,' ').trim(),conf};}
+export function greedy(lp,T,V=31){let prev=-1,s='',conf=[],frames=[];for(let t=0;t<T;t++){let b=0,bv=-1e9;for(let v=0;v<V;v++){const x=lp[t*V+v];if(x>bv){bv=x;b=v;}}
+ if(b!==prev&&b!==0){s+=TOKENS[b];conf.push(Math.exp(bv));frames.push(t);}prev=b;}return {text:s.replace(/\s+/g,' ').trim(),conf,raw:s,frames};}
+// Drops the letters at the END of a transcript that the model emitted over silence. Trained on recitations, the model
+// can "complete" a verse it knows (صراط الذين أنعمت عليهم -> ...غير المغضوب عليهم) over the pause that follows: those
+// letters sit on frames with no voice near them. A letter is kept when a voiced frame lies within `slack` frames of it
+// (CTC peaks can trail the sound by a few frames). Only the tail is trimmed, so a soft word mid-chunk is never lost.
+// g: greedy() result, wave: the 16 kHz samples, T: model frames, thr: RMS voice threshold.
+export function dropSilentTail(g,wave,T,thr,slack=5){if(!g.frames||!g.frames.length||!thr||!T)return g.text;
+ const hop=wave.length/T,v=new Uint8Array(T);
+ for(let t=0;t<T;t++){const a=Math.floor(t*hop),b=Math.min(wave.length,Math.floor((t+1)*hop));let e=0;for(let i=a;i<b;i++)e+=wave[i]*wave[i];v[t]=b>a&&Math.sqrt(e/(b-a))>thr?1:0;}
+ const near=(t)=>{for(let k=Math.max(0,t-slack);k<=Math.min(T-1,t+slack);k++)if(v[k])return true;return false;};
+ let n=g.frames.length;while(n>0&&(g.raw[n-1]===' '||!near(g.frames[n-1])))n--;
+ if(n===g.frames.length)return g.text;
+ return g.raw.slice(0,n).replace(/\s+/g,' ').trim();}
 // ---- text normalisation (mirrors G1) ----
 // ے (yeh barree) is how the KFGQPC Qalun text writes a final ya (فِے، الذِے، شَےْء): it is a ya, not something to drop
 const MAP={'ٱ':'ا','أ':'ا','إ':'ا','آ':'ا','ى':'ي','ے':'ي','ة':'ه','ؤ':'و','ئ':'ي','ء':'','ٰ':''};
